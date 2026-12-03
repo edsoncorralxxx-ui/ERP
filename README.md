@@ -103,9 +103,10 @@ RENDA_DEMO=lancamentos ./mvnw spring-boot:run
 Primeiro faz a mesma limpeza do `RENDA_DEMO=limpar`; depois cria, a partir de `tools/demo/lancamentos-mensais.csv` (a planilha corrigida, que abre no Excel):
 
 - 17 clientes (C00001…C00017); as plantas viram unidades do cliente (ex.: Amafil → Pérola 1, Pérola 2, Altônia, Terra Boa, São Lourenço);
-- itens: Balança Renda+ (custo de referência R$ 70.000,00), esteira transportadora, painel elétrico, unidade coletora de raízes, materiais elétricos e os serviços de montagem e instalação mecânica e elétrica;
+- itens com a ficha preenchida, um exemplo por categoria: Balança Renda+ (custo de referência R$ 70.000,00), esteira transportadora, painel elétrico, unidade coletora de raízes, materiais elétricos, os serviços de montagem e instalação mecânica e elétrica e de aferição, e materiais de compra (chapa inox, célula de carga, CLP, cilindro pneumático e parafuso), com NCM, código de serviço e classificação fiscal a conferir; os valores que não vieram da planilha estão marcados como exemplo nas observações;
 - 24 pedidos confirmados (um por cliente e unidade, com uma linha e uma parcela por lançamento) e os 24 projetos — aceitos até 08/2026, em instalação em 09/2026, em produção ou engenharia depois;
-- 41 equipamentos com **número de série provisório** (BR-AA-NNN balança, ES- esteira, PE- painel, UC- unidade coletora), para trocar pelo da plaqueta;
+- a **BOM real da balança** (`docs/scrum/sprints/exemplos/bom-balanca-hidrostatica-rev00.json`), importada no modelo *Balança Hidrostática Renda+ Automática*: Mecânica R$ 28.477,40 e Elétrica R$ 40.921,11 (com o Painel elétrico de R$ 29.129,67), total R$ 69.398,51, em 203 linhas. A revisão 00 fica em rascunho: informe a quantidade do *Suporte 45° p/ Trilho DIN* (linha 38 da Elétrica, sem quantidade na origem), aprove e aplique aos equipamentos;
+- 41 equipamentos com **número de série no padrão Renda+** `RP-<modelo>-<AAMM>-<sequência>` (ex.: `RP-BH-2603-001`): `RP` de Renda+, o modelo em duas letras (**BH** balança hidrostática, **ET** esteira transportadora, **PE** painel elétrico, **UC** unidade coletora de raízes), ano e mês de fabricação e a sequência do modelo no ano, que volta a 001 em janeiro. Na carga, a fabricação é o mês do lançamento: confira com as plaquetas;
 - um título a receber por parcela: até 09/2026 **recebido** no Caixa no último dia do mês; de 10/2026 em diante, a receber;
 - uma nota por lançamento até 09/2026 (número PL-NNNN e emissão no último dia do mês, para trocar pelos reais), **vinculada à parcela recebida**; 10/2026 em diante fica nos pedidos para faturar;
 - o histórico de receita do Simples por anexo (II produto, III serviço) de 03/2025 a 08/2026, com a alíquota efetiva e o imposto da planilha na observação de cada mês;
@@ -143,6 +144,16 @@ A janela do Renda+ ERP abre na tela de login: entre com o administrador criado n
 - *Faturamento → Notas a emitir*: os pedidos com recebimento que ainda não tem nota, com quanto é produto (NF-e) e quanto é serviço (NFS-e). Pela seta, a nota abre com o pedido; escolha o **Tipo da nota** (produto ou serviço) e o sistema monta as linhas desse tipo e as parcelas; emita a nota no portal da SEFAZ (produto) ou da prefeitura (serviço) e registre aqui número, série e emissão. O valor pode ser menor que o a emitir do tipo (nota parcial), nunca maior.
 - *Faturamento → Documentos e faturamento*: as notas registradas, com o pedido; **Cancelar documento** (com motivo) devolve o valor às notas a emitir. O pedido, o projeto e o título mostram o faturado e o que falta emitir.
 - *Fiscal → Impostos gerenciais*: as competências do ano com a receita das notas (produto e serviço), a simulação, o valor do contador e a diferença. Na competência: **Simular** (Simples Nacional, Anexo II para produto e III para serviço, com a memória do cálculo), aba *RBT12* para **Informar RBT12** (o que o contador usou no PGDAS-D, enquanto o Renda+ não tem 12 meses de notas), aba *Conferência* para **Registrar conferência** (valor e vencimento do contador; cria o título do DAS em Contas a pagar, e reconferir substitui o DAS ainda não pago), **Fechar competência** (as notas dela deixam de poder ser registradas ou canceladas) e **Reabrir competência** com motivo. A seta de *Parâmetros* abre as faixas e a **Nova revisão**.
+
+#### Instalar o app (sem Terminal)
+
+O instalador do Mac (`Renda-ERP-<versão>-mac.dmg`, universal: Apple Silicon e Intel) é gerado pelo GitHub a cada atualização do app na branch principal: em **Actions → Instalador do Mac**, abra a execução mais recente e baixe o artefato **Renda-ERP-mac** (também dá para gerar na hora em **Run workflow**). Abra o `.dmg` e arraste o **Renda+ ERP** para **Aplicativos**.
+
+Como o app ainda não é assinado com certificado da Apple, na primeira vez o macOS avisa que não pode verificar o desenvolvedor: clique com o botão direito no app em Aplicativos → **Abrir** → **Abrir**. Se aparecer "está danificado", rode uma vez `xattr -cr "/Applications/Renda+ ERP.app"`.
+
+O app instalado é só a janela do sistema: o servidor (passo 4) e o PostgreSQL continuam precisando estar rodando. Para usar um servidor em outro computador, crie `~/Library/Application Support/Renda+ ERP/config.json` com `{"serverUrl": "http://IP-DO-SERVIDOR:8080"}`.
+
+Para gerar o instalador no próprio Mac: `cd apps/desktop && npm run dist:mac` (sai em `apps/desktop/release/`). O ícone vem da marca oficial; para refazê-lo, `python3 tools/icone/gerar_icone.py`.
 
 Atalhos: **Esc** fecha a janela ativa (pergunta antes se houver alterações não salvas); **⌘S** grava; **Alt + letra sublinhada** aciona abas e botões; **⌥⌘ + setas** (ou as ferramentas da barra superior e o menu *Dados*) vão ao primeiro, anterior, próximo e último registro, pela lista de onde a ficha foi aberta.
 

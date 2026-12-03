@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -25,9 +26,11 @@ import java.util.stream.Collectors;
  * migrações ({@code demo/base-sistema.sql}: beneficiário do DAS, conta Caixa e prazo da opção por IBS e CBS), para começar
  * a cadastrar dados reais. Com {@code RENDA_DEMO=lancamentos}, apaga e repõe como em {@code limpar} e carrega os dados
  * reais da planilha de lançamentos mensais ({@code demo/carga-lancamentos.sql}, gerado por tools/demo/carga_lancamentos.py):
- * clientes, itens, pedidos, projetos, equipamentos com série, notas e histórico de receita. Sem a variável, não faz nada. Tudo numa transação: se falhar, o banco fica como estava.
+ * clientes, itens, pedidos, projetos, equipamentos com série, notas e histórico de receita (a BOM da balança entra em
+ * seguida, pelo engenharia.infrastructure.DemoBomLoader). Sem a variável, não faz nada. Tudo numa transação: se falhar, o banco fica como estava.
  */
 @Component
+@Order(0)
 class DemoDataLoader implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataLoader.class);

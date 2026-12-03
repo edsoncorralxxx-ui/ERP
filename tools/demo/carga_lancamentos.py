@@ -10,7 +10,7 @@ O que a carga cria a partir da planilha:
 - clientes (uma empresa por cliente; as plantas, como Amafil Pérola 2, viram unidades do cliente);
 - itens (Balança Renda+, esteira, painel, unidade coletora, materiais elétricos e os serviços de montagem);
 - um pedido confirmado por cliente e unidade, com uma linha e uma parcela por lançamento, e o projeto do pedido;
-- equipamentos com número de série provisório (BR-AA-NNN, ES-, PE-, UC-) para as linhas de equipamento;
+- equipamentos com número de série no padrão Renda+ (RP-BH-2603-001; ver SERIE abaixo) para as linhas de equipamento;
 - um título a receber por parcela; até COMPETENCIA_FATURADA, recebido no Caixa no último dia do mês;
 - uma nota por lançamento até COMPETENCIA_FATURADA (número e data a informar: PL-NNNN, último dia do mês), vinculada
   à parcela recebida;
@@ -34,6 +34,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 ENTRADA = RAIZ / "tools" / "demo" / "lancamentos-mensais.csv"
 SAIDA = RAIZ / "backend" / "java" / "src" / "main" / "resources" / "demo" / "carga-lancamentos.sql"
+# BOM real da balança: a cópia no servidor é importada depois do SQL (engenharia.infrastructure.DemoBomLoader).
+BOM = RAIZ / "docs" / "scrum" / "sprints" / "exemplos" / "bom-balanca-hidrostatica-rev00.json"
+SAIDA_BOM = SAIDA.parent / BOM.name
 NS = uuid.UUID("2b7f0f3c-5d1e-4c8a-9f3e-7a6b5c4d3e21")
 QUEM = "carga-planilha"
 # Última competência com nota emitida; as seguintes (10/2026 em diante) ficam no pedido para faturar.
@@ -150,23 +153,94 @@ CIDADE_DA_UNIDADE = {"Cidade Gaúcha": ("Cidade Gaúcha", "PR"), "Maria Helena":
                      "Pérola 2": ("Pérola", "PR"), "Altônia": ("Altônia", "PR"), "Terra Boa": ("Terra Boa", "PR"),
                      "Terra Roxa": ("Terra Roxa", "PR")}
 
-# código, descrição, categoria, tipo, UM, custo de referência, observação
+# Categorias de item: código, descrição, aplica-se a. Cada uma tem ao menos um item completo como exemplo.
 CATEGORIAS = [("BAL", "Balanças Renda+", "PRODUTO"), ("MEC", "Mecânica — esteiras e coletores", "PRODUTO"),
               ("ELE", "Elétrica — painéis e materiais", "PRODUTO"), ("SMC", "Montagem e instalação mecânica", "SERVICO"),
-              ("SEL", "Montagem e instalação elétrica", "SERVICO")]
+              ("SEL", "Montagem e instalação elétrica", "SERVICO"), ("AFR", "Aferição e manutenção", "SERVICO"),
+              ("INX", "Aço inox — chapas e tubos", "MATERIAL"), ("INS", "Instrumentação — células de carga e indicadores", "MATERIAL"),
+              ("ELM", "Componentes elétricos — CLP, inversores e cabos", "MATERIAL"), ("PNE", "Pneumática — cilindros e válvulas", "MATERIAL"),
+              ("FIX", "Fixadores", "MATERIAL")]
+
+EXEMPLO = "Valores de exemplo (não vieram da planilha): conferir antes de usar."
+
+# Itens com a ficha preenchida em todas as abas. Preços dos produtos e serviços: os valores típicos da planilha; o resto
+# é exemplo, marcado nas observações. NCM e código de serviço ficam para conferir com o contador (classificação fiscal).
 ITENS = [
-    ("P00001", "Balança Renda+", "BAL", "PRODUTO", "UN", "70000.00",
-     "Custo de referência por balança (planilha): materiais elétricos R$ 30.022,60; materiais mecânicos R$ 20.477,40; "
-     "montagem elétrica R$ 11.500,00; montagem mecânica R$ 8.000,00."),
-    ("P00002", "Esteira transportadora", "MEC", "PRODUTO", "UN", None, "Medidas na descrição do pedido (ex.: 400x4500, com desviador)."),
-    ("P00003", "Painel elétrico", "ELE", "PRODUTO", "UN", None, None),
-    ("P00004", "Unidade coletora de raízes", "MEC", "PRODUTO", "UN", None, None),
-    ("P00005", "Materiais elétricos", "ELE", "MATERIAL", "UN", None, "Venda avulsa de materiais."),
-    ("S00001", "Montagem e instalação mecânica", "SMC", "SERVICO", "SV", None, None),
-    ("S00002", "Montagem e instalação elétrica", "SEL", "SERVICO", "SV", None, None),
+    dict(code="P00001", desc="Balança Renda+", cat="BAL", tipo="PRODUTO", um="UN", custo="70000.00", ncm="84238200",
+         perfil=dict(complement="Balança de renda automática para recebimento de mandioca", brand="RDP", manufacturer="Fabricação própria",
+                     manufacturerPartNumber="RENDA+", warrantyMonths=12, traceability="Número de série", stockItem=True, salesItem=True,
+                     manufactured=True, salesUom="UN", unitsPerPackage=1, salePriceCents=18000000, commissionPercent="3.00",
+                     maxDiscountPercent="5.00", valuationMethod="Custo padrão", engineeringProduct="PE-RENDA", bomReference="BOM-RENDA",
+                     bomRevision="A", drawing="DES-RENDA-001", routing="Caldeiraria, montagem mecânica, montagem elétrica e teste",
+                     spedType="04 — Produto acabado", ipiRate="0.00",
+                     notes="Custo de referência por balança (planilha): materiais elétricos R$ 30.022,60; materiais mecânicos "
+                           "R$ 20.477,40; montagem elétrica R$ 11.500,00; montagem mecânica R$ 8.000,00. Preço de venda típico da "
+                           "planilha. Comissão, desconto, engenharia e IPI: " + EXEMPLO)),
+    dict(code="P00002", desc="Esteira transportadora", cat="MEC", tipo="PRODUTO", um="UN", custo=None, ncm="84283300",
+         perfil=dict(complement="Esteira de correia para raízes, com ou sem desviador", brand="RDP", manufacturer="Fabricação própria",
+                     warrantyMonths=12, traceability="Número de série", stockItem=True, salesItem=True, manufactured=True, salesUom="UN",
+                     unitsPerPackage=1, salePriceCents=2500000, valuationMethod="Custo padrão", spedType="04 — Produto acabado",
+                     notes="Medidas na descrição do pedido (ex.: 400x4500, com desviador). Preço típico da planilha (R$ 22 a 30 mil).")),
+    dict(code="P00003", desc="Painel elétrico", cat="ELE", tipo="PRODUTO", um="UN", custo=None, ncm="85371090",
+         perfil=dict(complement="Painel de comando da balança e das esteiras", brand="RDP", manufacturer="Fabricação própria",
+                     warrantyMonths=12, traceability="Número de série", stockItem=True, salesItem=True, manufactured=True, salesUom="UN",
+                     unitsPerPackage=1, salePriceCents=1050000, valuationMethod="Custo padrão", spedType="04 — Produto acabado",
+                     notes="Preço da planilha (R$ 10.500,00 em todas as vendas).")),
+    dict(code="P00004", desc="Unidade coletora de raízes", cat="MEC", tipo="PRODUTO", um="UN", custo=None, ncm=None,
+         perfil=dict(brand="RDP", manufacturer="Fabricação própria", warrantyMonths=12, traceability="Número de série", stockItem=True,
+                     salesItem=True, manufactured=True, salesUom="UN", unitsPerPackage=1, salePriceCents=1100000,
+                     valuationMethod="Custo padrão", spedType="04 — Produto acabado",
+                     notes="Preço da planilha (R$ 11.000,00). NCM a definir com o contador.")),
+    dict(code="P00005", desc="Materiais elétricos", cat="ELE", tipo="MATERIAL", um="UN", custo=None, ncm=None,
+         perfil=dict(salesItem=True, purchaseItem=True, traceability="Nenhuma", spedType="00 — Mercadoria para revenda",
+                     notes="Venda avulsa de materiais (ex.: Copasul, 11/2025).")),
+    # Materiais de compra: um exemplo por categoria de material.
+    dict(code="P00006", desc="Chapa de aço inox 304 2 mm", cat="INX", tipo="MATERIAL", um="KG", custo="42.80", ncm="72193300",
+         perfil=dict(complement="Chapa laminada a frio, acabamento 2B", stockItem=True, purchaseItem=True, traceability="Lote",
+                     purchaseUom="KG", conversionFactor="1.000000", leadTimeDays=10, minLot="100.000", valuationMethod="Custo médio ponderado",
+                     minStock="200.000", maxStock="1000.000", spedType="01 — Matéria-prima", notes=EXEMPLO)),
+    dict(code="P00007", desc="Célula de carga single point 50 kg IP68", cat="INS", tipo="MATERIAL", um="UN", custo="980.00", ncm="90318099",
+         perfil=dict(complement="Célula de carga da balança de renda", stockItem=True, purchaseItem=True, salesItem=True,
+                     traceability="Número de série", warrantyMonths=12, purchaseUom="UN", conversionFactor="1.000000", leadTimeDays=42,
+                     minLot="1.000", valuationMethod="Custo médio ponderado", minStock="4.000", maxStock="20.000",
+                     spedType="01 — Matéria-prima", notes="Também vendida como peça de reposição. " + EXEMPLO)),
+    dict(code="P00008", desc="Controlador lógico programável (CLP) 16 E/S", cat="ELM", tipo="MATERIAL", um="UN", custo="3480.00", ncm="85371020",
+         perfil=dict(complement="16 entradas digitais, 8 saídas a relé", stockItem=True, purchaseItem=True, traceability="Número de série",
+                     warrantyMonths=12, purchaseUom="UN", conversionFactor="1.000000", leadTimeDays=35, minLot="1.000",
+                     valuationMethod="Custo médio ponderado", minStock="2.000", maxStock="10.000", spedType="01 — Matéria-prima",
+                     notes="Usar só firmware homologado pela engenharia. " + EXEMPLO)),
+    dict(code="P00009", desc="Cilindro pneumático 63 × 200 mm", cat="PNE", tipo="MATERIAL", um="UN", custo="612.00", ncm="84123110",
+         perfil=dict(complement="Cilindro da comporta do coletor", stockItem=True, purchaseItem=True, traceability="Lote",
+                     purchaseUom="UN", conversionFactor="1.000000", leadTimeDays=20, minLot="1.000", valuationMethod="Custo médio ponderado",
+                     minStock="2.000", maxStock="10.000", spedType="01 — Matéria-prima", notes=EXEMPLO)),
+    dict(code="P00010", desc="Parafuso sextavado inox M8 × 25", cat="FIX", tipo="MATERIAL", um="UN", custo="0.86", ncm="73181500",
+         perfil=dict(stockItem=True, purchaseItem=True, traceability="Nenhuma", purchaseUom="CX", conversionFactor="100.000000",
+                     leadTimeDays=5, minLot="100.000", valuationMethod="Custo médio ponderado", minStock="500.000", maxStock="5000.000",
+                     spedType="07 — Material de uso e consumo", notes="Compra em caixa com 100 unidades. " + EXEMPLO)),
+    # Serviços.
+    dict(code="S00001", desc="Montagem e instalação mecânica", cat="SMC", tipo="SERVICO", um="SV", custo=None, servico="14.06",
+         perfil=dict(complement="Montagem da balança e das esteiras na moega do cliente", salesItem=True, salesUom="SV",
+                     salePriceCents=2200000, issExigibility="Exigível", issIncidence="Município do tomador",
+                     notes="Preço típico da planilha (R$ 16 a 28 mil por obra). Alíquota de ISS conforme o município da obra.")),
+    dict(code="S00002", desc="Montagem e instalação elétrica", cat="SEL", tipo="SERVICO", um="SV", custo=None, servico="14.06",
+         perfil=dict(complement="Instalação elétrica do painel, da balança e das esteiras", salesItem=True, salesUom="SV",
+                     salePriceCents=2500000, issExigibility="Exigível", issIncidence="Município do tomador",
+                     notes="Preço típico da planilha (R$ 16 a 28 mil por obra). Alíquota de ISS conforme o município da obra.")),
+    dict(code="S00003", desc="Aferição da balança com pesos-padrão", cat="AFR", tipo="SERVICO", um="SV", custo="720.00", servico="14.01",
+         perfil=dict(complement="Aferição em campo com certificado", salesItem=True, salesUom="SV", salePriceCents=180000,
+                     commissionPercent="5.00", maxDiscountPercent="10.00", issExigibility="Exigível", issIncidence="Município do prestador",
+                     issRate="3.00", notes=EXEMPLO)),
 ]
-# Modelo e prefixo da série dos itens que viram equipamento.
-MODELOS = OrderedDict([("P00001", ("MD00001", "Balança Renda+", "BR")), ("P00002", ("MD00002", "Esteira transportadora", "ES")),
+# Padrão do número de série Renda+: RP-<modelo>-<AAMM>-<sequência>, ex. RP-BH-2603-001.
+#   RP        fabricação própria Renda+;
+#   modelo    duas letras: BH balança hidrostática, ET esteira, PE painel elétrico, UC unidade coletora;
+#   AAMM      ano e mês de fabricação (na carga, o mês do lançamento do equipamento);
+#   sequência três dígitos por modelo dentro do ano, voltando a 001 em janeiro.
+SERIE = "RP-{modelo}-{aamm}-{seq:03d}"
+# Modelo e código de modelo na série dos itens que viram equipamento.
+# O modelo da balança tem o nome do produto da BOM real (exemplos/bom-balanca-hidrostatica-rev00.json): a carga da BOM
+# (DemoBomLoader) encontra o modelo pelo nome e põe a BOM nele.
+MODELOS = OrderedDict([("P00001", ("MD00001", "Balança Hidrostática Renda+ Automática", "BH")), ("P00002", ("MD00002", "Esteira transportadora", "ET")),
                        ("P00003", ("MD00003", "Painel elétrico", "PE")), ("P00004", ("MD00004", "Unidade coletora de raízes", "UC"))])
 
 
@@ -195,15 +269,31 @@ def cadastros(lanc):
     out.append("")
     ins("item_category", [dict(id=uid("category", c), code=c, name=n, parent_name=None, applies_to=a, status="ATIVO", version=1,
                                created_at=ts("2025-03-01"), created_by=QUEM) for c, n, a in CATEGORIAS])
-    itens = []
-    for c, d, cat, tipo, um, custo, obs in ITENS:
-        servico = tipo == "SERVICO"
-        perfil = dict(salesItem=True, traceability="Número de série" if c in MODELOS else "Nenhuma", notes=obs)
-        itens.append(dict(id=uid("item", c), code=c, description=d, nature="SERVICO" if servico else "MATERIAL", item_type=tipo,
-                          uom_code=um, category_id=uid("category", cat), stock_controlled=False, reference_cost=custo, ncm=None,
-                          service_code=None, status="ATIVO", profile={k: v for k, v in perfil.items() if v is not None}, version=1,
+    out.append("insert into reference_entry (id, table_code, position, code, description, attrs, created_at, created_by) values "
+               f"({q(uid('marca', 'RDP'))}, 'MARCA', 0, 'RDP', 'Renda+', "
+               "'{\"manufacturer\": \"Fabricação própria\", \"country\": \"Brasil\"}'::jsonb, now(), 'carga-planilha');")
+    out.append("")
+    itens, fiscais = [], []
+    for x in ITENS:
+        servico = x["tipo"] == "SERVICO"
+        perfil = {k: v for k, v in x["perfil"].items() if v is not None}
+        itens.append(dict(id=uid("item", x["code"]), code=x["code"], description=x["desc"], nature="SERVICO" if servico else "MATERIAL",
+                          item_type=x["tipo"], uom_code=x["um"], category_id=uid("category", x["cat"]),
+                          stock_controlled=bool(perfil.get("stockItem")) and not servico, reference_cost=x["custo"], ncm=x.get("ncm"),
+                          service_code=x.get("servico"), status="ATIVO", profile=perfil, version=1,
                           created_at=ts("2025-03-01"), created_by=QUEM, updated_at=ts("2025-03-01"), updated_by=QUEM))
+        produto = x["tipo"] == "PRODUTO" or x["code"] == "P00005"
+        fiscais.append(dict(item_id=uid("item", x["code"]), cfop_internal="5101" if x["tipo"] == "PRODUTO" else "5102" if produto else None,
+                            cfop_interstate="6101" if x["tipo"] == "PRODUTO" else "6102" if produto else None,
+                            csosn="101" if produto else None, origin=None if servico else "0",
+                            annex="III" if servico else "II" if produto else "INSUMO", nbs=None,
+                            iss_retention="CONFORME_MUNICIPIO" if servico else None, review=True,
+                            review_note="Conferir NCM, CFOP e CSOSN com o contador." if not servico
+                            else "Conferir o código da LC 116 e a retenção de ISS com o contador.",
+                            version=1, created_at=ts("2025-03-01"), created_by=QUEM))
     ins("item", itens)
+    out.append("-- Classificação fiscal dos itens: anexo do Simples (produto II, serviço III, material de compra INSUMO), a conferir.")
+    ins("item_fiscal_profile", fiscais)
 
     sec("Clientes e unidades (CNPJ, endereço e contatos a completar)")
     clientes = OrderedDict()
@@ -233,7 +323,7 @@ def cadastros(lanc):
     ins("partner", partner)
     ins("partner_role", role)
     ins("partner_unit", unit)
-    out.append(f"select setval('customer_code_seq', {len(clientes)}), setval('material_code_seq', 5), setval('service_code_seq', 2);")
+    out.append(f"select setval('customer_code_seq', {len(clientes)}), setval('material_code_seq', 10), setval('service_code_seq', 3);")
     out.append("")
     return codigo
 
@@ -291,13 +381,11 @@ def negocios(lanc, codigo):
                                unit_price=f"{r['valor'] / 100:.2f}", discount_cents=0, line_total_cents=r["valor"]))
             if kind == "EQUIPAMENTO":
                 mcod, mnome, pre = MODELOS[item]
-                ano = r["comp"][2:4]
-                serie[(pre, ano)] = serie.get((pre, ano), 0) + 1
-                numero = f"{pre}-{ano}-{serie[(pre, ano)]:03d}"
+                numero = (pre, r["comp"])  # a sequência é dada depois, na ordem de fabricação
                 equips.append(dict(id=uid("equip", cod, pos), code=f"EQ{len(equips) + 1:05d}", project_id=pjid, order_line_id=lid, line_seq=1,
                                    model=mnome, model_id=uid("model", mcod), item_id=uid("item", item), customer_id=pid, unit_id=unid,
                                    unit_name=nome_unid, serial_number=numero,
-                                   notes=f"{r['desc']}. Número de série provisório gerado na carga da planilha: trocar pelo da plaqueta.",
+                                   notes=f"{r['desc']}. Série no padrão Renda+ (RP-modelo-AAMM-sequência), fabricação no mês do lançamento: conferir com a plaqueta.",
                                    status="ATIVO", accepted_on=None, warranty_start=None, version=1, created_at=ts(contrato, "10:30"),
                                    created_by=QUEM))
         for k, r in enumerate(rs, start=1):
@@ -339,6 +427,12 @@ def negocios(lanc, codigo):
             dlinhas.append(dict(document_id=did, seq=1, description=r["desc"][:200], kind="SERVICO" if servico else "PRODUTO",
                                 amount_cents=r["valor"], item_id=uid("item", item) if item else None, annex="III" if servico else "II",
                                 annex_source="PADRAO"))
+    # Série na ordem de fabricação: por modelo e ano, do mês mais antigo ao mais novo (empate: ordem dos pedidos).
+    for e in sorted(equips, key=lambda e: e["serial_number"][1]):
+        pre, comp = e["serial_number"]
+        chave = (pre, comp[:4])
+        serie[chave] = serie.get(chave, 0) + 1
+        e["serial_number"] = SERIE.format(modelo=pre, aamm=comp[2:4] + comp[5:7], seq=serie[chave])
     ins("sales_order", pedidos)
     ins("sales_order_line", linhas)
     ins("sales_order_installment", parcelas)
@@ -503,11 +597,12 @@ def gerar():
 if __name__ == "__main__":
     texto = gerar()
     if "--verificar" in sys.argv:
-        if not SAIDA.exists() or SAIDA.read_text(encoding="utf-8") != texto:
-            print("carga-lancamentos.sql desatualizado: rode python3 tools/demo/carga_lancamentos.py")
+        if not SAIDA.exists() or SAIDA.read_text(encoding="utf-8") != texto or SAIDA_BOM.read_bytes() != BOM.read_bytes():
+            print("carga-lancamentos.sql ou a cópia da BOM desatualizados: rode python3 tools/demo/carga_lancamentos.py")
             sys.exit(1)
         print("carga-lancamentos.sql em dia")
     else:
         SAIDA.parent.mkdir(parents=True, exist_ok=True)
         SAIDA.write_text(texto, encoding="utf-8")
+        SAIDA_BOM.write_bytes(BOM.read_bytes())
         print(f"{SAIDA.relative_to(RAIZ)}: {len(texto.splitlines())} linhas")

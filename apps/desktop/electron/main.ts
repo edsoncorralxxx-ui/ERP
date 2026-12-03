@@ -118,6 +118,11 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  // No app instalado o ícone vem do pacote (build/icon.icns); em desenvolvimento, o Dock mostra o mesmo ícone.
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    const icone = path.join(__dirname, '..', 'build', 'icon.png');
+    if (existsSync(icone)) app.dock?.setIcon(icone);
+  }
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { role: 'appMenu', label: 'Renda+ ERP' },
     { role: 'editMenu', label: 'Editar' },
