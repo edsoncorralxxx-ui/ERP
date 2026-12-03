@@ -201,7 +201,8 @@ test('nota registrada a partir do pedido fatura só o recebido; pedido faturado 
   await expect(pedido.getByLabel('Nota a emitir do pedido')).toHaveValue('R$ 25.500,00');
   await expect(pedido.getByRole('button', { name: 'Registrar nota' })).toBeVisible();
   await foto(page, '05-pedido');
-  await pedido.getByRole('button', { name: 'OK', exact: true }).click();
+  // Pedido confirmado: as parcelas são editáveis, então o botão de fechar é Cancelar (sem alteração, fecha direto).
+  await pedido.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await pedidos.getByRole('button', { name: 'Cancelar', exact: true }).click();
 
   // Pedido com recebimento e nota não cancela; a recusa lista os dois (conferido pela API).
