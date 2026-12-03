@@ -103,7 +103,7 @@ RENDA_DEMO=lancamentos ./mvnw spring-boot:run
 Primeiro faz a mesma limpeza do `RENDA_DEMO=limpar`; depois cria, a partir de `tools/demo/lancamentos-mensais.csv` (a planilha corrigida, que abre no Excel):
 
 - 17 clientes (C00001…C00017); as plantas viram unidades do cliente (ex.: Amafil → Pérola 1, Pérola 2, Altônia, Terra Boa, São Lourenço);
-- itens: Balança Renda+ (custo de referência R$ 70.000,00), esteira transportadora, painel elétrico, unidade coletora de raízes, materiais elétricos e os serviços de montagem e instalação mecânica e elétrica;
+- itens com a ficha preenchida, um exemplo por categoria: Balança Renda+ (custo de referência R$ 70.000,00), esteira transportadora, painel elétrico, unidade coletora de raízes, materiais elétricos, os serviços de montagem e instalação mecânica e elétrica e de aferição, e materiais de compra (chapa inox, célula de carga, CLP, cilindro pneumático e parafuso), com NCM, código de serviço e classificação fiscal a conferir; os valores que não vieram da planilha estão marcados como exemplo nas observações;
 - 24 pedidos confirmados (um por cliente e unidade, com uma linha e uma parcela por lançamento) e os 24 projetos — aceitos até 08/2026, em instalação em 09/2026, em produção ou engenharia depois;
 - 41 equipamentos com **número de série provisório** (BR-AA-NNN balança, ES- esteira, PE- painel, UC- unidade coletora), para trocar pelo da plaqueta;
 - um título a receber por parcela: até 09/2026 **recebido** no Caixa no último dia do mês; de 10/2026 em diante, a receber;
