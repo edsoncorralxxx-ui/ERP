@@ -34,6 +34,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 ENTRADA = RAIZ / "tools" / "demo" / "lancamentos-mensais.csv"
 SAIDA = RAIZ / "backend" / "java" / "src" / "main" / "resources" / "demo" / "carga-lancamentos.sql"
+# BOM real da balança: a cópia no servidor é importada depois do SQL (engenharia.infrastructure.DemoBomLoader).
+BOM = RAIZ / "docs" / "scrum" / "sprints" / "exemplos" / "bom-balanca-hidrostatica-rev00.json"
+SAIDA_BOM = SAIDA.parent / BOM.name
 NS = uuid.UUID("2b7f0f3c-5d1e-4c8a-9f3e-7a6b5c4d3e21")
 QUEM = "carga-planilha"
 # Última competência com nota emitida; as seguintes (10/2026 em diante) ficam no pedido para faturar.
@@ -229,7 +232,9 @@ ITENS = [
                      issRate="3.00", notes=EXEMPLO)),
 ]
 # Modelo e prefixo da série dos itens que viram equipamento.
-MODELOS = OrderedDict([("P00001", ("MD00001", "Balança Renda+", "BR")), ("P00002", ("MD00002", "Esteira transportadora", "ES")),
+# O modelo da balança tem o nome do produto da BOM real (exemplos/bom-balanca-hidrostatica-rev00.json): a carga da BOM
+# (DemoBomLoader) encontra o modelo pelo nome e põe a BOM nele.
+MODELOS = OrderedDict([("P00001", ("MD00001", "Balança Hidrostática Renda+ Automática", "BR")), ("P00002", ("MD00002", "Esteira transportadora", "ES")),
                        ("P00003", ("MD00003", "Painel elétrico", "PE")), ("P00004", ("MD00004", "Unidade coletora de raízes", "UC"))])
 
 
@@ -582,11 +587,12 @@ def gerar():
 if __name__ == "__main__":
     texto = gerar()
     if "--verificar" in sys.argv:
-        if not SAIDA.exists() or SAIDA.read_text(encoding="utf-8") != texto:
-            print("carga-lancamentos.sql desatualizado: rode python3 tools/demo/carga_lancamentos.py")
+        if not SAIDA.exists() or SAIDA.read_text(encoding="utf-8") != texto or SAIDA_BOM.read_bytes() != BOM.read_bytes():
+            print("carga-lancamentos.sql ou a cópia da BOM desatualizados: rode python3 tools/demo/carga_lancamentos.py")
             sys.exit(1)
         print("carga-lancamentos.sql em dia")
     else:
         SAIDA.parent.mkdir(parents=True, exist_ok=True)
         SAIDA.write_text(texto, encoding="utf-8")
+        SAIDA_BOM.write_bytes(BOM.read_bytes())
         print(f"{SAIDA.relative_to(RAIZ)}: {len(texto.splitlines())} linhas")
