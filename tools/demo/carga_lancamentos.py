@@ -10,7 +10,7 @@ O que a carga cria a partir da planilha:
 - clientes (uma empresa por cliente; as plantas, como Amafil Pérola 2, viram unidades do cliente);
 - itens (Balança Renda+, esteira, painel, unidade coletora, materiais elétricos e os serviços de montagem);
 - um pedido confirmado por cliente e unidade, com uma linha e uma parcela por lançamento, e o projeto do pedido;
-- equipamentos com número de série provisório (BR-AA-NNN, ES-, PE-, UC-) para as linhas de equipamento;
+- equipamentos com número de série no padrão Renda+ (RP-BH-2603-001; ver SERIE abaixo) para as linhas de equipamento;
 - um título a receber por parcela; até COMPETENCIA_FATURADA, recebido no Caixa no último dia do mês;
 - uma nota por lançamento até COMPETENCIA_FATURADA (número e data a informar: PL-NNNN, último dia do mês), vinculada
   à parcela recebida;
@@ -231,10 +231,16 @@ ITENS = [
                      commissionPercent="5.00", maxDiscountPercent="10.00", issExigibility="Exigível", issIncidence="Município do prestador",
                      issRate="3.00", notes=EXEMPLO)),
 ]
-# Modelo e prefixo da série dos itens que viram equipamento.
+# Padrão do número de série Renda+: RP-<modelo>-<AAMM>-<sequência>, ex. RP-BH-2603-001.
+#   RP        fabricação própria Renda+;
+#   modelo    duas letras: BH balança hidrostática, ET esteira, PE painel elétrico, UC unidade coletora;
+#   AAMM      ano e mês de fabricação (na carga, o mês do lançamento do equipamento);
+#   sequência três dígitos por modelo dentro do ano, voltando a 001 em janeiro.
+SERIE = "RP-{modelo}-{aamm}-{seq:03d}"
+# Modelo e código de modelo na série dos itens que viram equipamento.
 # O modelo da balança tem o nome do produto da BOM real (exemplos/bom-balanca-hidrostatica-rev00.json): a carga da BOM
 # (DemoBomLoader) encontra o modelo pelo nome e põe a BOM nele.
-MODELOS = OrderedDict([("P00001", ("MD00001", "Balança Hidrostática Renda+ Automática", "BR")), ("P00002", ("MD00002", "Esteira transportadora", "ES")),
+MODELOS = OrderedDict([("P00001", ("MD00001", "Balança Hidrostática Renda+ Automática", "BH")), ("P00002", ("MD00002", "Esteira transportadora", "ET")),
                        ("P00003", ("MD00003", "Painel elétrico", "PE")), ("P00004", ("MD00004", "Unidade coletora de raízes", "UC"))])
 
 
@@ -375,13 +381,11 @@ def negocios(lanc, codigo):
                                unit_price=f"{r['valor'] / 100:.2f}", discount_cents=0, line_total_cents=r["valor"]))
             if kind == "EQUIPAMENTO":
                 mcod, mnome, pre = MODELOS[item]
-                ano = r["comp"][2:4]
-                serie[(pre, ano)] = serie.get((pre, ano), 0) + 1
-                numero = f"{pre}-{ano}-{serie[(pre, ano)]:03d}"
+                numero = (pre, r["comp"])  # a sequência é dada depois, na ordem de fabricação
                 equips.append(dict(id=uid("equip", cod, pos), code=f"EQ{len(equips) + 1:05d}", project_id=pjid, order_line_id=lid, line_seq=1,
                                    model=mnome, model_id=uid("model", mcod), item_id=uid("item", item), customer_id=pid, unit_id=unid,
                                    unit_name=nome_unid, serial_number=numero,
-                                   notes=f"{r['desc']}. Número de série provisório gerado na carga da planilha: trocar pelo da plaqueta.",
+                                   notes=f"{r['desc']}. Série no padrão Renda+ (RP-modelo-AAMM-sequência), fabricação no mês do lançamento: conferir com a plaqueta.",
                                    status="ATIVO", accepted_on=None, warranty_start=None, version=1, created_at=ts(contrato, "10:30"),
                                    created_by=QUEM))
         for k, r in enumerate(rs, start=1):
@@ -423,6 +427,12 @@ def negocios(lanc, codigo):
             dlinhas.append(dict(document_id=did, seq=1, description=r["desc"][:200], kind="SERVICO" if servico else "PRODUTO",
                                 amount_cents=r["valor"], item_id=uid("item", item) if item else None, annex="III" if servico else "II",
                                 annex_source="PADRAO"))
+    # Série na ordem de fabricação: por modelo e ano, do mês mais antigo ao mais novo (empate: ordem dos pedidos).
+    for e in sorted(equips, key=lambda e: e["serial_number"][1]):
+        pre, comp = e["serial_number"]
+        chave = (pre, comp[:4])
+        serie[chave] = serie.get(chave, 0) + 1
+        e["serial_number"] = SERIE.format(modelo=pre, aamm=comp[2:4] + comp[5:7], seq=serie[chave])
     ins("sales_order", pedidos)
     ins("sales_order_line", linhas)
     ins("sales_order_installment", parcelas)
