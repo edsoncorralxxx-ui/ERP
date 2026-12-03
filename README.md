@@ -144,6 +144,16 @@ A janela do Renda+ ERP abre na tela de login: entre com o administrador criado n
 - *Faturamento → Documentos e faturamento*: as notas registradas, com o pedido; **Cancelar documento** (com motivo) devolve o valor às notas a emitir. O pedido, o projeto e o título mostram o faturado e o que falta emitir.
 - *Fiscal → Impostos gerenciais*: as competências do ano com a receita das notas (produto e serviço), a simulação, o valor do contador e a diferença. Na competência: **Simular** (Simples Nacional, Anexo II para produto e III para serviço, com a memória do cálculo), aba *RBT12* para **Informar RBT12** (o que o contador usou no PGDAS-D, enquanto o Renda+ não tem 12 meses de notas), aba *Conferência* para **Registrar conferência** (valor e vencimento do contador; cria o título do DAS em Contas a pagar, e reconferir substitui o DAS ainda não pago), **Fechar competência** (as notas dela deixam de poder ser registradas ou canceladas) e **Reabrir competência** com motivo. A seta de *Parâmetros* abre as faixas e a **Nova revisão**.
 
+#### Instalar o app (sem Terminal)
+
+O instalador do Mac (`Renda-ERP-<versão>-mac.dmg`, universal: Apple Silicon e Intel) é gerado pelo GitHub a cada atualização do app na branch principal: em **Actions → Instalador do Mac**, abra a execução mais recente e baixe o artefato **Renda-ERP-mac** (também dá para gerar na hora em **Run workflow**). Abra o `.dmg` e arraste o **Renda+ ERP** para **Aplicativos**.
+
+Como o app ainda não é assinado com certificado da Apple, na primeira vez o macOS avisa que não pode verificar o desenvolvedor: clique com o botão direito no app em Aplicativos → **Abrir** → **Abrir**. Se aparecer "está danificado", rode uma vez `xattr -cr "/Applications/Renda+ ERP.app"`.
+
+O app instalado é só a janela do sistema: o servidor (passo 4) e o PostgreSQL continuam precisando estar rodando. Para usar um servidor em outro computador, crie `~/Library/Application Support/Renda+ ERP/config.json` com `{"serverUrl": "http://IP-DO-SERVIDOR:8080"}`.
+
+Para gerar o instalador no próprio Mac: `cd apps/desktop && npm run dist:mac` (sai em `apps/desktop/release/`). O ícone vem da marca oficial; para refazê-lo, `python3 tools/icone/gerar_icone.py`.
+
 Atalhos: **Esc** fecha a janela ativa (pergunta antes se houver alterações não salvas); **⌘S** grava; **Alt + letra sublinhada** aciona abas e botões; **⌥⌘ + setas** (ou as ferramentas da barra superior e o menu *Dados*) vão ao primeiro, anterior, próximo e último registro, pela lista de onde a ficha foi aberta.
 
 *Arquivo → Bloquear tela* pede a senha de novo sem fechar as janelas; *Arquivo → Trocar senha* troca a sua senha.

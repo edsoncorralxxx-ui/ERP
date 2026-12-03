@@ -10,6 +10,7 @@
     "dev:electron": "tsc -p tsconfig.electron.json && wait-on tcp:5173 && VITE_DEV_SERVER_URL=http://localhost:5173 electron .",
     "dev:web": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build && tsc -p tsconfig.electron.json",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
     "start": "electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run",
@@ -30,10 +31,61 @@
     "@vitejs/plugin-react": "6.1.1",
     "concurrently": "10.0.5",
     "electron": "44.4.5",
+    "electron-builder": "26.18.0",
     "jsdom": "30.1.1",
     "typescript": "6.0.3",
     "vite": "8.3.1",
     "vitest": "5.0.2",
     "wait-on": "9.1.0"
+  },
+  "build": {
+    "appId": "br.com.fourtech.rendamais",
+    "productName": "Renda+ ERP",
+    "copyright": "Fourtech",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.business",
+      "icon": "build/icon.icns",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "identity": null,
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "title": "Renda+ ERP ${version}",
+      "icon": "build/icon.icns",
+      "contents": [
+        {
+          "x": 150,
+          "y": 180,
+          "type": "file"
+        },
+        {
+          "x": 390,
+          "y": 180,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 380
+      }
+    },
+    "artifactName": "Renda-ERP-${version}-mac.${ext}"
   }
 }

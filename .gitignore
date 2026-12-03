@@ -4,6 +4,7 @@ __pycache__/
 node_modules/
 apps/desktop/dist/
 apps/desktop/dist-electron/
+apps/desktop/release/
 backend/java/target/
 *.log
 
