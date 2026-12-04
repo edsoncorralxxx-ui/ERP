@@ -180,6 +180,29 @@ Atalhos: **Esc** fecha a janela ativa (pergunta antes se houver alterações nã
 
 **`java: command not found` ou versão errada** — refaça o comando do PATH do passo 1 e abra um novo Terminal.
 
+### Pôr o servidor on-line (Google Cloud)
+
+Enquanto o servidor roda no seu Mac, só esse Mac usa o sistema. Para a Fourtech acessar de qualquer lugar, o servidor
+vai para uma máquina do Google Cloud: `infra/gcp/README.md` tem o roteiro completo (criar a máquina, domínio, HTTPS,
+backup e o que custa — cerca de US$ 4/mês, porque o IP externo é cobrado mesmo na camada gratuita).
+
+Em resumo, depois de criar a máquina:
+
+```bash
+gcloud compute scp --recurse infra/gcp renda-erp:~ --zone=us-central1-a
+```
+
+```bash
+gcloud compute ssh renda-erp --zone=us-central1-a --command='sudo RENDA_DOMINIO=SEU-NOME.duckdns.org bash ~/gcp/setup-vm.sh'
+```
+
+```bash
+bash infra/gcp/deploy.sh
+```
+
+O `deploy.sh` é também o comando de toda atualização futura. No app do Mac, aponte para o servidor criando
+`~/Library/Application Support/Renda+ ERP/config.json` com `{"serverUrl": "https://SEU-NOME.duckdns.org"}`.
+
 ### Instalador do Mac (.dmg)
 
 A cada push na branch principal, o job **Instalador do Mac (.dmg)** do CI gera o `Renda+ ERP.dmg` (Apple Silicon e Intel) num runner macOS e o guarda como artefato `renda-erp-dmg` em *Actions*. Baixe, abra o `.dmg` e arraste o **Renda+ ERP** para a pasta Aplicativos.
@@ -226,6 +249,7 @@ Na primeira vez, o roteiro de ponta a ponta precisa do navegador do Playwright: 
 | `RENDA_DEMO` | — | ao iniciar, apaga os dados de negócio: `recarregar` carrega os dados de demonstração do mock; `limpar` deixa o banco vazio para dados reais; `lancamentos` carrega os dados reais da planilha de lançamentos mensais |
 | `RENDA_DEMO_DATE` | — | data e hora de início do relógio do servidor (ex.: `2026-09-24T09:31`); o relógio anda a partir dela |
 | `RENDA_FISCAL_REVENUE_START` | `2026-09` | primeira competência com toda a receita no Renda+; antes dela o RBT12 é o informado pelo contador |
+| `RENDA_DB_POOL_MAX` / `RENDA_DB_POOL_MIN` | `10` / `2` | conexões com o banco; diminua em máquina pequena (a VM gratuita do Google Cloud tem 1 GB de RAM) |
 
 O app procura o servidor em `http://localhost:8080` (pode ser alterado com `RENDA_SERVER_URL`).
 

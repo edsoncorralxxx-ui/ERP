@@ -1,0 +1,8 @@
+[Unit]
+Description=Renda+ ERP — backup do banco
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/renda-backup

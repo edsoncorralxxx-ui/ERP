@@ -16,6 +16,11 @@ spring:
     url: ${RENDA_DB_URL:jdbc:postgresql://localhost:5432/renda}
     username: ${RENDA_DB_USER:renda}
     password: ${RENDA_DB_PASSWORD:renda}
+    hikari:
+      # Numa máquina pequena (ex.: a VM gratuita de 1 GB do Google Cloud), o banco e o servidor dividem a memória:
+      # cada conexão do PostgreSQL custa alguns MB. 10 conexões atendem bem os poucos usuários simultâneos do ERP.
+      maximum-pool-size: ${RENDA_DB_POOL_MAX:10}
+      minimum-idle: ${RENDA_DB_POOL_MIN:2}
   flyway:
     locations: classpath:db/migration
   jackson:

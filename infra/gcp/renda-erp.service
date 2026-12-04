@@ -1,0 +1,32 @@
+[Unit]
+Description=Renda+ ERP — servidor (Spring Boot)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=renda
+Group=renda
+WorkingDirectory=/opt/renda-erp
+EnvironmentFile=/etc/renda-erp.env
+# $JAVA_OPTS vem do EnvironmentFile; sem ele o Java pegaria um heap grande demais para 1 GB de RAM.
+ExecStart=/bin/sh -c 'exec java $JAVA_OPTS -jar /opt/renda-erp/renda-erp-server.jar'
+Restart=always
+RestartSec=10
+# Medido nesta versão: ~330 MB de memória residente em repouso e sob carga (400 requisições), com -Xmx384m.
+# MemoryHigh aperta o processo e empurra para a troca antes de matar nada; MemoryMax é o último recurso.
+MemoryHigh=480M
+MemoryMax=700M
+# Endurecimento: o serviço não precisa de nada além do próprio diretório.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/renda-erp
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=renda-erp
+
+[Install]
+WantedBy=multi-user.target

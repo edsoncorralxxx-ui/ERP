@@ -1,0 +1,27 @@
+# Caddy: termina o HTTPS (certificado Let's Encrypt automático) e repassa para o servidor Java em 127.0.0.1:8080.
+# O domínio é substituído pelo setup-vm.sh. Para trocar depois: edite aqui e rode `systemctl reload caddy`.
+{$RENDA_DOMINIO} {
+	encode zstd gzip
+
+	# O app do Mac só usa /api/v1; o resto não existe neste servidor.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8080 {
+			# Timeout folgado: a primeira requisição depois de um reinício espera o Flyway migrar o banco.
+			transport http {
+				dial_timeout 10s
+				response_header_timeout 120s
+			}
+		}
+	}
+
+	handle {
+		respond "Renda+ ERP — servidor. O acesso é pelo aplicativo do Mac." 200
+	}
+
+	log {
+		output file /var/log/caddy/renda-erp.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}
