@@ -17,7 +17,7 @@ const mesesDoAno = (competencia: string) => {
  * a lista completa do tipo, na ordem em que o servidor a devolve (a mesma das janelas de lista), com os inativos e
  * cancelados.
  */
-const LISTA_DO_PAPEL: Record<string, string> = { CLIENTE: 'clientes', FORNECEDOR: 'fornecedores', TRANSPORTADORA: 'transportadoras' };
+const LISTA_DO_PAPEL: Record<string, string> = { CLIENTE: 'clientes', FORNECEDOR: 'fornecedores', TRANSPORTADORA: 'transportadoras', SOCIO: 'socios' };
 
 export const SEQUENCIA_PADRAO: Partial<Record<WindowKind, (recordKey: string) => Promise<string[]>>> = {
   partner: async (chave) => {
@@ -41,6 +41,8 @@ export const SEQUENCIA_PADRAO: Partial<Record<WindowKind, (recordKey: string) =>
   installation: () => ids('/api/v1/installations?status=TODAS'),
   'service-ticket': () => ids('/api/v1/service-tickets?status=TODOS'),
   'preventive-plan': () => ids('/api/v1/preventive-plans?includeInactive=true'),
+  distribution: () => ids('/api/v1/distributions?status=TODAS'),
+  'distribution-rule': () => ids('/api/v1/distribution-rules?includeInactive=true'),
   'tax-period': async (competencia) => mesesDoAno(competencia),
 };
 

@@ -10,10 +10,10 @@ describe('menu lateral', () => {
     expect(MENU.every((m) => m.itens.length > 0)).toBe(true);
   });
 
-  it('Cadastros tem os 21 itens do mock', () => {
+  it('Cadastros tem os 21 itens do mock, mais os sócios da Sprint 15', () => {
     expect(MENU[0].itens.map((i) => i.rotulo)).toEqual([
       'Clientes', 'Fornecedores', 'Contatos', 'Produtos', 'Serviços', 'Materiais e Componentes', 'Unidades de Medida', 'Categorias', 'Marcas',
-      'Transportadoras', 'Bancos', 'Centros de Custo', 'Planos de Contas', 'Condições de Pagamento', 'Formas de Pagamento', 'Depósitos',
+      'Transportadoras', 'Sócios', 'Bancos', 'Centros de Custo', 'Planos de Contas', 'Condições de Pagamento', 'Formas de Pagamento', 'Depósitos',
       'Localizações de Estoque', 'Moedas', 'Colaboradores', 'Tipos de Documento', 'Calendários e Feriados',
     ]);
   });

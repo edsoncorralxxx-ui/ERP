@@ -47,6 +47,7 @@ class CadastroListsController {
             case "clientes" -> partners("CLIENTE", term, st);
             case "fornecedores" -> partners("FORNECEDOR", term, st);
             case "transportadoras" -> partners("TRANSPORTADORA", term, st);
+            case "socios" -> partners("SOCIO", term, st);
             case "contatos" -> contacts(term, st);
             case "colaboradores" -> employees(term, st);
             case "produtos" -> items("PRODUTO", term, st);

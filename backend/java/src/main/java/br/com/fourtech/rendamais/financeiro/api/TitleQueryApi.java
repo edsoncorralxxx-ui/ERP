@@ -25,4 +25,17 @@ public interface TitleQueryApi {
 
     /** Títulos a receber do parceiro, não cancelados, na ordem de vencimento. */
     List<TitleView> activeReceivablesOf(UUID counterpartyId);
+
+    /**
+     * Soma dos títulos a pagar não cancelados por competência, para o resultado do período (Sprint 15):
+     * {@code byCompetence} tem a competência (AAAA-MM) e o total em centavos, e {@code byCategory} o total por
+     * categoria dentro do intervalo. As categorias de {@code excludedCategories} ficam fora das duas somas — a
+     * distribuição de lucros e o IRRF retido não são despesa da empresa.
+     */
+    record PayableTotals(java.util.Map<java.time.YearMonth, Long> byCompetence, java.util.Map<String, Long> byCategory) { }
+
+    PayableTotals payableTotals(java.time.YearMonth from, java.time.YearMonth to, List<String> excludedCategories);
+
+    /** Soma dos títulos a pagar não cancelados de uma origem e competência (ex.: o DAS do mês). */
+    long payablesByOrigin(String originType, java.time.YearMonth from, java.time.YearMonth to);
 }

@@ -44,11 +44,13 @@ class JdbcPartnerRepository implements PartnerRepository {
             case CLIENTE -> "customer_code_seq";
             case FORNECEDOR -> "supplier_code_seq";
             case TRANSPORTADORA -> "carrier_code_seq";
+            case SOCIO -> "socio_code_seq";
         };
         String format = switch (role) {
             case CLIENTE -> "C%05d";
             case FORNECEDOR -> "F%05d";
             case TRANSPORTADORA -> "T%04d";
+            case SOCIO -> "S%04d";
         };
         while (true) {
             String code = String.format(format, jdbc.sql("select nextval('" + seq + "')").query(Long.class).single());

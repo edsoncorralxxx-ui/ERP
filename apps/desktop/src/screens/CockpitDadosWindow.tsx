@@ -17,16 +17,19 @@ type Detalhe = { key: string; title: string; description: string; icon: string; 
 const MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const ABRE: Record<string, (id: string) => [WindowKind, string]> = {
   document: (id) => ['document', id], 'sales-order': (id) => ['order', id], 'bank-account': () => ['bank-accounts', ''],
-  project: (id) => ['project', id], item: (id) => ['item', id],
+  project: (id) => ['project', id], item: (id) => ['item', id], 'production-order': (id) => ['production-order', id],
+  'service-ticket': (id) => ['service-ticket', id], distribution: (id) => ['distribution', id],
 };
 const SELO: Record<string, string> = { Autorizada: 'rp-badge rp-badge--aprovado', Pendente: 'rp-badge rp-badge--pendente', Ativa: 'rp-badge rp-badge--aprovado',
-  Crítico: 'rp-badge rp-badge--cancelado', 'Em reposição': 'rp-badge rp-badge--pendente' };
+  Crítico: 'rp-badge rp-badge--cancelado', 'Em reposição': 'rp-badge rp-badge--pendente', Simulada: 'rp-badge',
+  Conferida: 'rp-badge rp-badge--pendente', Confirmada: 'rp-badge rp-badge--aprovado', Cancelada: 'rp-badge rp-badge--cancelado' };
 
 /** Título da janela pelo indicador (a chave é "indicador@período"). */
 export function tituloDados(recordKey: string) {
   const k = recordKey.split('@')[0];
   return { faturamento: 'Notas fiscais emitidas', carteira: 'Pedidos de venda em aberto', caixa: 'Contas bancárias e caixa',
-    instalacoes: 'Instalações programadas', estoque: 'Itens abaixo do estoque mínimo' }[k] ?? 'Dados do indicador';
+    instalacoes: 'Instalações programadas', estoque: 'Itens abaixo do estoque mínimo', producao: 'Ordens de produção em andamento',
+    chamados: 'Chamados de pós-venda abertos', lucros: 'Distribuição de lucros aos sócios' }[k] ?? 'Dados do indicador';
 }
 
 /**

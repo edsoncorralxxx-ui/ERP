@@ -14,18 +14,19 @@ import {
 import { Selecao } from './comum/Selecao';
 import { classeSelo, ICONE_ATIVIDADE, SITUACAO_ATIVIDADE, TIPO_ATIVIDADE, type Atividade } from './comum/CrmMock';
 
-const ROTA: Record<PapelParceiro, string> = { CLIENTE: 'customers', FORNECEDOR: 'suppliers', TRANSPORTADORA: 'carriers' };
+const ROTA: Record<PapelParceiro, string> = { CLIENTE: 'customers', FORNECEDOR: 'suppliers', TRANSPORTADORA: 'carriers', SOCIO: 'socios' };
 const NOME: Record<PapelParceiro, { titulo: string; tipo: string; lista: string; artigo: string }> = {
   CLIENTE: { titulo: 'Dados mestre do cliente', tipo: 'Cliente', lista: 'clientes', artigo: 'o cliente' },
   FORNECEDOR: { titulo: 'Dados mestre do fornecedor', tipo: 'Fornecedor', lista: 'fornecedores', artigo: 'o fornecedor' },
   TRANSPORTADORA: { titulo: 'Dados mestre da transportadora', tipo: 'Transportadora', lista: 'transportadoras', artigo: 'a transportadora' },
+  SOCIO: { titulo: 'Dados mestre do sócio', tipo: 'Sócio', lista: 'socios', artigo: 'o sócio' },
 };
-const FLAG: Record<PapelParceiro, 'customer' | 'supplier' | 'carrier'> = { CLIENTE: 'customer', FORNECEDOR: 'supplier', TRANSPORTADORA: 'carrier' };
+const FLAG: Record<PapelParceiro, 'customer' | 'supplier' | 'carrier' | 'socio'> = { CLIENTE: 'customer', FORNECEDOR: 'supplier', TRANSPORTADORA: 'carrier', SOCIO: 'socio' };
 
 /** Título da janela pelo papel e o registro ("novo-CLIENTE-1" ou "CLIENTE:<id>"). */
 export const papelDaChave = (recordKey: string): PapelParceiro => {
   const p = recordKey.startsWith('novo-') ? recordKey.split('-')[1] : recordKey.split(':')[0];
-  return p === 'FORNECEDOR' || p === 'TRANSPORTADORA' ? p : 'CLIENTE';
+  return p === 'FORNECEDOR' || p === 'TRANSPORTADORA' || p === 'SOCIO' ? p : 'CLIENTE';
 };
 export const tituloParceiro = (recordKey: string) => NOME[papelDaChave(recordKey)].titulo + (recordKey.startsWith('novo-') ? ' — novo' : '');
 
@@ -439,7 +440,8 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
               <Selecao aria-label="Série" valor={form.serie} disabled={!podeEditar} onChange={(v) => adicao && set({ serie: v as Form['serie'], code: '' })}
                 opcoes={[{ valor: 'AUTO', rotulo: 'Automática' }, { valor: 'MANUAL', rotulo: 'Manual' }]} largura={'110px'} />
               <Selecao aria-label="Tipo de parceiro" valor={papel} disabled={!podeEditar} onChange={trocarTipo}
-                opcoes={[{ valor: 'CLIENTE', rotulo: 'Cliente' }, { valor: 'FORNECEDOR', rotulo: 'Fornecedor' }, { valor: 'TRANSPORTADORA', rotulo: 'Transportadora' }]} largura={'120px'} />
+                opcoes={[{ valor: 'CLIENTE', rotulo: 'Cliente' }, { valor: 'FORNECEDOR', rotulo: 'Fornecedor' }, { valor: 'TRANSPORTADORA', rotulo: 'Transportadora' },
+                  { valor: 'SOCIO', rotulo: 'Sócio' }]} largura={'120px'} />
             </Linha>
             <Linha id={fid('razao')} rotulo="Razão social" req erro={erros.legalName}>
               <Campo id={fid('razao')} valor={form.legalName} max={200} onChange={ro ? undefined : (v) => set({ legalName: v })} erro={erros.legalName} />

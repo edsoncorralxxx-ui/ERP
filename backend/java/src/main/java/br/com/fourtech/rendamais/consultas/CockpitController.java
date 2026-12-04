@@ -77,7 +77,7 @@ class CockpitController {
 
     public record Cockpit(String period, String periodLabel, String compare, String compareLabel, String referenceDate,
                           Kpi billing, Kpi backlog, Integer backlogEquipment, Kpi funnel, Integer funnelOpen, Kpi cash,
-                          Kpi production, Kpi installations, Kpi tickets, Kpi stockBelowMin, List<String> stockBelowMinNames,
+                          Kpi production, Kpi installations, Kpi tickets, Kpi profit, Kpi stockBelowMin, List<String> stockBelowMinNames,
                           Chart billingVsTarget, List<Slice> revenueMix, Chart backlogByMonth, Chart cashFlow, Chart productionByWeek,
                           Chart funnelByStage, List<Alert> alerts, List<Delivery> deliveries) { }
 
@@ -187,6 +187,15 @@ class CockpitController {
                     foraDoPrazo == 0 ? null : foraDoPrazo + " fora do prazo");
         }
 
+        Kpi lucros = null;
+        if (u.can(Permissions.DISTRIBUTION_READ)) {
+            long aberto = jdbc.sql("select count(*) from distribution_run where status in ('SIMULADA', 'CONFERIDA')")
+                    .query(Long.class).single();
+            lucros = new Kpi(distribuido(p.from(), p.to()), distribuido(base.from(), base.to()),
+                    ult9.stream().map(m -> distribuido(m.atDay(1), m.plusMonths(1).atDay(1))).toList(),
+                    aberto == 0 ? null : aberto + (aberto == 1 ? " execução a confirmar" : " execuções a confirmar"));
+        }
+
         Kpi estoque = null;
         List<String> nomesEstoque = List.of();
         List<Map<String, Object>> abaixo = List.of();
@@ -201,7 +210,7 @@ class CockpitController {
             case "ANO_ANTERIOR" -> base.label();
             case "META" -> "meta";
             default -> rotuloAnterior(p);
-        }, ref.toString(), billing, backlog, backlogEquip, funnel, funnelOpen, cash, producao, inst, chamados, estoque, nomesEstoque,
+        }, ref.toString(), billing, backlog, backlogEquip, funnel, funnelOpen, cash, producao, inst, chamados, lucros, estoque, nomesEstoque,
                 fatMeta, mix, carteira, fluxo, producaoSemanal, funil, alertas, entregas);
     }
 
@@ -337,6 +346,22 @@ class CockpitController {
                         "posvenda", "Chamados", "count", rows.size(), List.of(new Coluna("Chamado", "100px", ""), new Coluna("Abertura", "90px", ""),
                         new Coluna("Cliente", null, ""), new Coluna("Equipamento", null, ""), new Coluna("Prioridade", "90px", ""),
                         new Coluna("Prazo", "90px", ""), new Coluna("Situação", "120px", "badge")), rows, "service-ticket");
+            }
+            case "lucros" -> {
+                CurrentUserHolder.require(Permissions.DISTRIBUTION_READ);
+                List<Map<String, Object>> rows = jdbc.sql("""
+                        select r.id, r.code, to_char(r.competence, 'MM/YYYY'), g.name, r.gross_cents, r.withholding_cents,
+                               r.net_cents, r.status
+                          from distribution_run r join distribution_rule g on g.id = r.rule_id
+                         where r.status in ('SIMULADA', 'CONFERIDA', 'CONFIRMADA')
+                         order by r.competence desc, r.code
+                        """).query((rs, n) -> linha(rs.getObject(1), List.of(rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getLong(5), rs.getLong(6), rs.getLong(7)), situacaoDistribuicao(rs.getString(8)))).list();
+                yield new Detalhe(key, "Distribuição de lucros aos sócios", "Execuções simuladas, conferidas e confirmadas, da mais recente",
+                        "contabilidade", "Distribuído", "money", soma(rows, 3),
+                        List.of(new Coluna("Execução", "100px", ""), new Coluna("Competência", "100px", ""), new Coluna("Regra", null, ""),
+                        new Coluna("Bruto", "120px", "money"), new Coluna("IRRF", "110px", "money"), new Coluna("Líquido", "120px", "money"),
+                        new Coluna("Situação", "110px", "badge")), rows, "distribution");
             }
             default -> throw new br.com.fourtech.rendamais.kernel.NotFoundException("Indicador não encontrado.");
         };
@@ -715,6 +740,24 @@ class CockpitController {
         m.put("cells", cells);
         m.put("badge", badge);
         return m;
+    }
+
+    /** Bruto distribuído pelas execuções conferidas e confirmadas cuja competência cai no intervalo [de, até). */
+    private long distribuido(LocalDate de, LocalDate ate) {
+        return jdbc.sql("""
+                select coalesce(sum(gross_cents), 0) from distribution_run
+                 where status in ('CONFERIDA', 'CONFIRMADA') and competence >= :de and competence < :ate
+                """).param("de", Date.valueOf(YearMonth.from(de).atDay(1))).param("ate", Date.valueOf(YearMonth.from(ate).atDay(1)))
+                .query(Long.class).single();
+    }
+
+    private static String situacaoDistribuicao(String status) {
+        return switch (status) {
+            case "SIMULADA" -> "Simulada";
+            case "CONFERIDA" -> "Conferida";
+            case "CONFIRMADA" -> "Confirmada";
+            default -> "Cancelada";
+        };
     }
 
     private static long soma(List<Map<String, Object>> rows, int col) {

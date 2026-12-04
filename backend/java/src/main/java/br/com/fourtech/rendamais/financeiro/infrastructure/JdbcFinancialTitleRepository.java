@@ -210,4 +210,44 @@ class JdbcFinancialTitleRepository implements FinancialTitleRepository {
                 });
         return out;
     }
+
+    @Override
+    public br.com.fourtech.rendamais.financeiro.api.TitleQueryApi.PayableTotals payableTotals(java.time.YearMonth from,
+            java.time.YearMonth to, java.util.List<String> excludedCategories) {
+        java.util.Map<java.time.YearMonth, Long> porCompetencia = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Long> porCategoria = new java.util.LinkedHashMap<>();
+        var excluidas = excludedCategories.isEmpty() ? java.util.List.of("") : excludedCategories;
+        jdbc.sql("""
+                select competence, coalesce(category, '—') as cat, sum(original_cents) as total
+                  from financial_title
+                 where direction = 'PAYABLE' and lifecycle = 'ACTIVE'
+                   and competence >= :de and competence <= :ate
+                   and coalesce(category, '—') <> all (:fora)
+                 group by competence, coalesce(category, '—')
+                """)
+                .param("de", from.toString())
+                .param("ate", to.toString())
+                .param("fora", excluidas.toArray(String[]::new))
+                .query((rs, n) -> {
+                    java.time.YearMonth m = java.time.YearMonth.parse(rs.getString("competence").trim());
+                    long total = rs.getLong("total");
+                    porCompetencia.merge(m, total, Long::sum);
+                    porCategoria.merge(rs.getString("cat"), total, Long::sum);
+                    return null;
+                }).list();
+        return new br.com.fourtech.rendamais.financeiro.api.TitleQueryApi.PayableTotals(porCompetencia, porCategoria);
+    }
+
+    @Override
+    public long payablesByOrigin(String originType, java.time.YearMonth from, java.time.YearMonth to) {
+        return jdbc.sql("""
+                select coalesce(sum(original_cents), 0) from financial_title
+                 where direction = 'PAYABLE' and lifecycle = 'ACTIVE' and origin_type = :origem
+                   and competence >= :de and competence <= :ate
+                """)
+                .param("origem", originType)
+                .param("de", from.toString())
+                .param("ate", to.toString())
+                .query(Long.class).single();
+    }
 }

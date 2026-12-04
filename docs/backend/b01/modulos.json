@@ -134,7 +134,7 @@
       "id": "repasses",
       "nome": "Repasses",
       "responsabilidade": "Regras versionadas, beneficiários, base, simulação, confirmação com memória congelada, ajustes; gera títulos a pagar",
-      "dependsOn": ["kernel", "plataforma", "cadastros", "financeiro", "documentos", "custos"]
+      "dependsOn": ["kernel", "acesso", "auditoria", "plataforma", "cadastros", "financeiro", "documentos", "custos"]
     },
     {
       "id": "fiscal",

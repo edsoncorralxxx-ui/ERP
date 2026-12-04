@@ -17,7 +17,8 @@ type Entrega = { date: string; customer: string; equipment: string; stage: strin
 type Cockpit = {
   period: string; periodLabel: string; compare: string; compareLabel: string; referenceDate: string;
   billing: Kpi | null; backlog: Kpi | null; backlogEquipment: number | null; funnel: Kpi | null; funnelOpen: number | null; cash: Kpi | null;
-  production: Kpi | null; installations: Kpi | null; tickets: Kpi | null; stockBelowMin: Kpi | null; stockBelowMinNames: string[];
+  production: Kpi | null; installations: Kpi | null; tickets: Kpi | null; profit: Kpi | null; stockBelowMin: Kpi | null;
+  stockBelowMinNames: string[];
   billingVsTarget: Grafico | null; revenueMix: { name: string; value: number }[] | null; backlogByMonth: Grafico | null; cashFlow: Grafico | null;
   productionByWeek: Grafico | null; funnelByStage: Grafico | null; alerts: Alerta[]; deliveries: Entrega[];
 };
@@ -28,7 +29,8 @@ const COMPARA = [{ valor: 'ANTERIOR', rotulo: 'Mês anterior' }, { valor: 'ANO_A
 const SELO_NIVEL: Record<string, string> = { Atrasada: 'rp-badge rp-badge--cancelado', Crítico: 'rp-badge rp-badge--cancelado', Atenção: 'rp-badge rp-badge--pendente',
   Informativo: 'rp-badge rp-badge--aberto' };
 const ABRE_ALERTA: Record<string, WindowKind> = { project: 'projects', item: 'item', receivables: 'receivables', payables: 'payables', opportunity: 'opportunity',
-  'tax-obligations': 'tax-obligations', 'production-order': 'production-order', 'service-ticket': 'service-ticket', installation: 'installation' };
+  'tax-obligations': 'tax-obligations', 'production-order': 'production-order', 'service-ticket': 'service-ticket', installation: 'installation',
+  distribution: 'distribution' };
 
 const mil = (cents: number) => Math.round(cents / 100000);
 const pctBr = (n: number) => `${Math.abs(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
@@ -46,7 +48,7 @@ function periodos(hoje: string) {
 }
 
 /**
- * Meu cockpit do mock (Cockpit-Meu): período e comparação; oito indicadores com a linha dos últimos meses (cada um
+ * Meu cockpit do mock (Cockpit-Meu): período e comparação; nove indicadores com a linha dos últimos meses (cada um
  * abre os seus dados); faturamento × meta, receita por linha de produto, carteira por mês de entrega, fluxo de caixa,
  * produção e funil por etapa; o que precisa de atenção, as próximas entregas e a leitura dos números. Tudo vem do
  * servidor (GET /api/v1/cockpit); cada indicador exige a permissão de leitura do seu módulo e, sem ela, aparece sem número.
@@ -182,7 +184,7 @@ export function CockpitWindow() {
                 { cls: '', texto: `${c.funnelOpen ?? 0} ${c.funnelOpen === 1 ? 'oportunidade aberta' : 'oportunidades abertas'}` }, () => win.open('opportunities'))}
               {kpi(c.cash, 'Saldo em caixa e bancos', 'financas', reaisInteiros(c.cash?.value ?? 0), delta(c.cash), () => dados('caixa'), true)}
             </div>
-            <div className="rp-dash-kpis">
+            <div className="rp-dash-kpis rp-cockpit__kpis">
               {kpi(c.production, 'Ordens de produção em andamento', 'producao', String(c.production?.value ?? 0),
                 c.production?.note
                   ? { cls: ' rp-kpi-delta--down', texto: c.production.note }
@@ -196,6 +198,10 @@ export function CockpitWindow() {
                 c.tickets?.note
                   ? { cls: ' rp-kpi-delta--down', texto: c.tickets.note }
                   : delta(c.tickets, true), () => dados('chamados'))}
+              {kpi(c.profit, 'Lucros distribuídos no período', 'contabilidade', reaisInteiros(c.profit?.value ?? 0),
+                c.profit?.note
+                  ? { cls: ' rp-kpi-delta--down', texto: c.profit.note }
+                  : delta(c.profit), () => dados('lucros'))}
               {kpi(c.stockBelowMin, 'Itens abaixo do estoque mínimo', 'estoque', String(c.stockBelowMin?.value ?? 0),
                 nomes.length ? { cls: ' rp-kpi-delta--down', texto: nomes.length > 2 ? `${nomes[0]}, ${nomes[1]} e mais ${nomes.length - 2}` : nomes.join(' e ') }
                   : { cls: ' rp-kpi-delta--up', texto: 'Nenhum item abaixo do mínimo' }, () => dados('estoque'), true)}

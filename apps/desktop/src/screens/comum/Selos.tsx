@@ -1,5 +1,6 @@
 import type { ExpenseCategory, FailureCode, InstallationStage, InstallationStatus, LeadStage, OpportunityStatus, OrderStatus, ProductionStatus,
-  ProjectStage, ProposalStatus, TicketChannel, TicketPriority, TicketStatus, TicketWarranty, TitleStatus } from '../../api/types';
+  ProjectStage, ProposalStatus, SituacaoDistribuicao, TicketChannel, TicketPriority, TicketStatus, TicketWarranty,
+  TitleStatus } from '../../api/types';
 
 /** Selos de situação (componente Selo de status): sempre com a palavra, nunca só a cor. */
 const selo = (classe: string, texto: string) => <span className={`rp-badge${classe ? ` rp-badge--${classe}` : ''}`}>{texto}</span>;
@@ -97,3 +98,13 @@ export const CAUSA: Record<FailureCode, string> = {
 export const CANAL: Record<TicketChannel, string> = {
   TELEFONE: 'Telefone', EMAIL: 'E-mail', WHATSAPP: 'WhatsApp', VISITA: 'Visita', SISTEMA: 'Sistema', OUTRO: 'Outro',
 };
+
+// ───────────── Sprint 15: distribuição de lucros ─────────────
+
+export const SITUACAO_DISTRIBUICAO: Record<SituacaoDistribuicao, string> = {
+  SIMULADA: 'Simulada', CONFERIDA: 'Conferida', CONFIRMADA: 'Confirmada', CANCELADA: 'Cancelada',
+};
+export const seloDistribuicao = (s: SituacaoDistribuicao) =>
+  selo(s === 'SIMULADA' ? '' : s === 'CONFERIDA' ? 'pendente' : s === 'CONFIRMADA' ? 'aprovado' : 'cancelado', SITUACAO_DISTRIBUICAO[s]);
+
+export const BASE_DISTRIBUICAO = { RESULTADO: 'Resultado', FATURAMENTO: 'Faturamento', RECEBIMENTO: 'Recebimento' } as const;

@@ -3688,6 +3688,317 @@ paths:
       responses:
         '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
 
+
+  # ───────────── Sprint 15: sócios e distribuição de lucros ─────────────
+
+  /api/v1/socios:
+    get:
+      tags: [Sócios]
+      summary: Sócios (partner.read)
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string, default: ATIVO } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        '422': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Sócios]
+      summary: Novo sócio (partner.create)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        '201': { description: Criado, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { type: object } } } }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/socios/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Sócios]
+      summary: Sócio (partner.read)
+      responses:
+        '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { type: object } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    put:
+      tags: [Sócios]
+      summary: Altera o sócio (partner.update)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { type: object } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/socios/{id}/deactivate:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Sócios]
+      summary: Inativa o sócio (partner.deactivate); regras novas não aceitam sócio inativo
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoRequest' } } } }
+      responses:
+        '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { type: object } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/socios/{id}/enable:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Sócios]
+      summary: Dá o papel de sócio a um parceiro existente (partner.update)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      responses:
+        '200': { description: OK, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { type: object } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/socios/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Sócios]
+      summary: Histórico do sócio (partner.read)
+      responses:
+        '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distribution-policy:
+    get:
+      tags: [Repasses]
+      summary: Política de distribuição (distribution.read)
+      responses:
+        '200': { description: Política, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionPolicy' } } } }
+    put:
+      tags: [Repasses]
+      summary: Altera a política — retenção, presunção e escrituração (distribution_policy.admin)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionPolicyRequest' } } } }
+      responses:
+        '200': { description: Política, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionPolicy' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distribution-rules:
+    get:
+      tags: [Repasses]
+      summary: Regras de distribuição com a revisão vigente (distribution.read)
+      parameters:
+        - { name: includeInactive, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200': { description: Regras, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DistributionRule' } } } } }
+    post:
+      tags: [Repasses]
+      summary: Nova regra com a revisão 1 — a soma dos percentuais com a reserva tem de dar 100% (distribution_rule.revise)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRuleRequest' } } } }
+      responses:
+        '201': { description: Criada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRule' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distribution-rules/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Repasses]
+      summary: Regra com a revisão vigente hoje (distribution.read)
+      responses:
+        '200': { description: Regra, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRule' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    put:
+      tags: [Repasses]
+      summary: Nova revisão da regra, válida de uma data em diante; as anteriores ficam (distribution_rule.revise)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRuleRequest' } } } }
+      responses:
+        '200': { description: Regra, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRule' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distribution-rules/{id}/deactivate:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Repasses]
+      summary: Inativa a regra (distribution_rule.revise)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      responses:
+        '200': { description: Regra, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRule' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distribution-rules/{id}/reactivate:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Repasses]
+      summary: Reativa a regra (distribution_rule.revise)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      responses:
+        '200': { description: Regra, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRule' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distribution-rules/{id}/revisions:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Repasses]
+      summary: Revisões da regra, da mais nova para a mais antiga (distribution.read)
+      responses:
+        '200': { description: Revisões, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DistributionRuleRevision' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distribution-rules/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Repasses]
+      summary: Histórico da regra (distribution.read)
+      responses:
+        '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions:
+    get:
+      tags: [Repasses]
+      summary: Execuções de distribuição (distribution.read)
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, default: ABERTAS }, description: 'ABERTAS (simuladas e conferidas), TODAS ou a situação' }
+        - { name: from, in: query, required: false, schema: { type: string, example: '2026-01' }, description: Competência inicial }
+        - { name: to, in: query, required: false, schema: { type: string, example: '2026-12' }, description: Competência final }
+        - { name: partnerId, in: query, required: false, schema: { type: string, format: uuid }, description: Só as execuções com este sócio }
+      responses:
+        '200': { description: Execuções, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DistributionRun' } } } } }
+        '422': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Repasses]
+      summary: Simula a distribuição do valor na competência — SimulateDistribution (distribution.simulate); não cria obrigação
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRunRequest' } } } }
+      responses:
+        '201': { description: Simulada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRun' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions/period:
+    get:
+      tags: [Repasses]
+      summary: Resultado gerencial da competência e o limite de isenção (distribution.read)
+      parameters:
+        - { name: competence, in: query, required: true, schema: { type: string, example: '2026-11' } }
+      responses:
+        '200': { description: Competência, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionPeriod' } } } }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions/panel:
+    get:
+      tags: [Repasses]
+      summary: Painel de lucros do ano — meses, sócios e avisos (distribution.read)
+      parameters:
+        - { name: year, in: query, required: false, schema: { type: integer, example: 2026 }, description: 'Vazio: o ano corrente' }
+      responses:
+        '200': { description: Painel, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionPanel' } } } }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Repasses]
+      summary: Execução com as linhas e a memória de cálculo (distribution.read)
+      responses:
+        '200': { description: Execução, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRun' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    delete:
+      tags: [Repasses]
+      summary: Descarta a simulação (distribution.simulate); conferida ou confirmada não se apaga, cancela-se
+      responses:
+        '204': { description: Descartada }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions/{id}/review:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Repasses]
+      summary: Confere a simulação, que passa a ser a execução da competência (distribution.simulate)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      responses:
+        '200': { description: Conferida, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRun' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions/{id}/confirmation:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Repasses]
+      summary: Confirma — ConfirmDistribution (distribution.confirm); gera um título a pagar por sócio e o DARF do IRRF
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionConfirmRequest' } } } }
+      responses:
+        '200': { description: Confirmada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRun' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions/{id}/cancellation:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Repasses]
+      summary: Cancela com motivo e cancela os títulos em aberto da execução (distribution.confirm)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoRequest' } } } }
+      responses:
+        '200': { description: Cancelada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionRun' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions/{id}/adjustments:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Repasses]
+      summary: Ajustes da execução (distribution.read)
+      responses:
+        '200': { description: Ajustes, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DistributionAdjustment' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Repasses]
+      summary: Registra um ajuste com motivo numa execução confirmada (distribution.adjust)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionAdjustmentRequest' } } } }
+      responses:
+        '201': { description: Ajuste, content: { application/json: { schema: { $ref: '#/components/schemas/DistributionAdjustment' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/distributions/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Repasses]
+      summary: Histórico da execução (distribution.read)
+      responses:
+        '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+
 components:
   securitySchemes:
     sessao:
@@ -5805,3 +6116,235 @@ components:
               costCents: { type: [string, 'null'], description: 'Vazio: sem custo planejado' }
               pending: { type: integer }
               adjusted: { type: boolean }
+
+    # ───────────── Sprint 15: distribuição de lucros ─────────────
+
+    DistributionPolicy:
+      type: object
+      description: >-
+        Parâmetros da distribuição. A retenção é a da Lei 15.270/2025 (10% do pagamento quando o sócio passa de
+        R$ 50.000,00 no mês na empresa, DARF 1841, vencimento no dia 20 do mês seguinte); a aplicação dela ao Simples
+        Nacional é disputada, por isso fica como parâmetro, ligada por padrão. A presunção é a do art. 14 da LC 123/2006
+        (8% mercadoria, 32% serviço), e a dedução do limite isento é o DAS inteiro do período.
+      properties:
+        withholdingEnabled: { type: boolean, description: 'Reter o IRRF dos lucros acima do limite' }
+        withholdingPercent: { type: string, example: '10' }
+        withholdingThresholdCents: { type: string, example: '5000000', description: 'R$ 50.000,00 por sócio no mês' }
+        darfCode: { type: string, example: '1841' }
+        dueDay: { type: integer, example: 20 }
+        presumptionGoodsPercent: { type: string, example: '8' }
+        presumptionServicesPercent: { type: string, example: '32' }
+        exemptDeduction:
+          type: string
+          enum: [DAS_TOTAL, IRPJ]
+          description: >-
+            DAS_TOTAL deduz o DAS inteiro da presunção. IRPJ é recusado: repartir o DAS por tributo depende de dado que
+            o módulo de repasses não acessa, e o ERP não inventa critério.
+        bookkeeping: { type: boolean, description: 'Escrituração contábil completa (LC 123/2006, art. 14, §2º): afasta o teto da presunção' }
+        notes: { type: [string, 'null'] }
+        version: { type: string }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+
+    DistributionPolicyRequest:
+      type: object
+      description: Campos ausentes mantêm o que a política tem.
+      properties:
+        withholdingEnabled: { type: [boolean, 'null'] }
+        withholdingPercent: { type: [string, 'null'], example: '10' }
+        withholdingThresholdCents: { type: [string, 'null'], example: '5000000' }
+        presumptionGoodsPercent: { type: [string, 'null'], example: '8' }
+        presumptionServicesPercent: { type: [string, 'null'], example: '32' }
+        exemptDeduction: { type: [string, 'null'], enum: [DAS_TOTAL, IRPJ, null] }
+        bookkeeping: { type: [boolean, 'null'] }
+        notes: { type: [string, 'null'] }
+
+    DistributionRuleLine:
+      type: object
+      properties:
+        partnerId: { type: string, format: uuid }
+        partnerCode: { type: [string, 'null'], example: S0001 }
+        partnerName: { type: [string, 'null'] }
+        percent: { type: string, example: '60' }
+
+    DistributionRule:
+      type: object
+      description: Regra de rateio entre os sócios, com a revisão vigente hoje; cada revisão vale de uma data em diante.
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: RD-0001 }
+        name: { type: string }
+        base: { type: string, enum: [RESULTADO, FATURAMENTO, RECEBIMENTO] }
+        status: { type: string, enum: [ATIVO, INATIVO] }
+        revision: { type: [integer, 'null'] }
+        validFrom: { type: [string, 'null'], format: date }
+        reservePercent: { type: [string, 'null'], example: '10', description: 'Fica na empresa; Σ percentuais + reserva = 100%' }
+        notes: { type: [string, 'null'] }
+        revisions: { type: integer }
+        lines: { type: array, items: { $ref: '#/components/schemas/DistributionRuleLine' } }
+        version: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+
+    DistributionRuleRevision:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        revision: { type: integer }
+        validFrom: { type: string, format: date }
+        reservePercent: { type: string, example: '10' }
+        notes: { type: [string, 'null'] }
+        lines: { type: array, items: { $ref: '#/components/schemas/DistributionRuleLine' } }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+
+    DistributionRuleRequest:
+      type: object
+      required: [validFrom, lines]
+      properties:
+        name: { type: string, description: 'Só no cadastro; a revisão não muda o nome' }
+        validFrom: { type: string, format: date, description: 'A revisão vale desta data em diante' }
+        reservePercent: { type: [number, 'null'], example: 10 }
+        notes: { type: [string, 'null'] }
+        lines:
+          type: array
+          description: Um sócio ativo por linha, sem repetir; Σ percentuais + reserva = 100%.
+          items:
+            type: object
+            required: [partnerId, percent]
+            properties:
+              partnerId: { type: string, format: uuid }
+              percent: { type: number, example: 60 }
+
+    DistributionRunLine:
+      type: object
+      properties:
+        partnerId: { type: string, format: uuid }
+        partnerCode: { type: [string, 'null'], example: S0001 }
+        partnerName: { type: [string, 'null'] }
+        percent: { type: string, example: '60' }
+        grossCents: { type: string, description: 'Rateio do valor disponível; o resíduo de centavos fica na primeira linha' }
+        withholdingCents: { type: string, description: 'IRRF retido deste sócio' }
+        netCents: { type: string, description: 'Bruto − IRRF: o título a pagar do sócio' }
+        monthBeforeCents: { type: string, description: 'Quanto o sócio já recebeu no mês antes desta execução' }
+        titleId: { type: [string, 'null'], format: uuid, description: 'Título a pagar, depois da confirmação' }
+
+    DistributionRun:
+      type: object
+      description: >-
+        Execução da distribuição numa competência. A memória de cálculo é congelada na simulação para a conferência não
+        depender de recalcular depois.
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: DL-0001 }
+        ruleId: { type: string, format: uuid }
+        ruleCode: { type: string, example: RD-0001 }
+        ruleName: { type: string }
+        revision: { type: integer, description: 'Revisão da regra vigente na competência' }
+        competence: { type: string, example: '2026-11' }
+        base: { type: string, enum: [RESULTADO, FATURAMENTO, RECEBIMENTO] }
+        baseCents: { type: string, description: 'Resultado gerencial da competência (receita das notas − despesas dos títulos)' }
+        availableCents: { type: string, description: 'Valor pedido para distribuir' }
+        exemptLimitCents: { type: string, description: 'Presunção − DAS do período: até aqui a distribuição é isenta de IRPF' }
+        reserveCents: { type: string }
+        grossCents: { type: string }
+        withholdingCents: { type: string }
+        netCents: { type: string }
+        taxableCents: { type: string, description: 'Parte acima do limite isento, que o sócio declara como rendimento tributável' }
+        status: { type: string, enum: [SIMULADA, CONFERIDA, CONFIRMADA, CANCELADA] }
+        memory: { type: object, description: 'Memória de cálculo congelada: receita, despesa, DAS, presunção e o que foi deduzido' }
+        confirmedOn: { type: [string, 'null'], format: date }
+        cancelledOn: { type: [string, 'null'], format: date }
+        statusReason: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        withholdingTitleId: { type: [string, 'null'], format: uuid, description: 'DARF do IRRF, depois da confirmação' }
+        lines: { type: array, items: { $ref: '#/components/schemas/DistributionRunLine' } }
+        version: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+
+    DistributionRunRequest:
+      type: object
+      required: [ruleId, competence, amountCents]
+      properties:
+        ruleId: { type: string, format: uuid }
+        competence: { type: string, example: '2026-11', description: 'Não pode ser futura' }
+        amountCents: { type: string, example: '20000000', description: 'Valor a distribuir, maior que zero' }
+        notes: { type: [string, 'null'] }
+
+    DistributionConfirmRequest:
+      type: object
+      properties:
+        paymentDate: { type: [string, 'null'], format: date, description: 'Vencimento dos títulos dos sócios; vazio: hoje' }
+
+    DistributionAdjustment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: AJ-0001 }
+        partnerId: { type: [string, 'null'], format: uuid, description: 'Vazio: ajuste da execução toda' }
+        partnerName: { type: [string, 'null'] }
+        deltaCents: { type: string, example: '-150000' }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+
+    DistributionAdjustmentRequest:
+      type: object
+      required: [deltaCents, reason]
+      properties:
+        partnerId: { type: [string, 'null'], format: uuid }
+        deltaCents: { type: string, example: '-150000', description: 'Diferente de zero' }
+        reason: { type: string, description: 'Obrigatório: o ajuste muda valor já confirmado' }
+
+    DistributionPeriod:
+      type: object
+      description: 'Resultado gerencial da competência, não lucro contábil: o ERP soma as notas e os títulos que tem.'
+      properties:
+        competence: { type: string, example: '2026-11' }
+        revenueCents: { type: string, description: 'Receita das notas de saída ativas' }
+        expenseCents: { type: string, description: 'Despesas dos títulos a pagar, fora as categorias da própria distribuição' }
+        dasCents: { type: string, description: 'DAS do período, pelos títulos de origem fiscal' }
+        resultCents: { type: string, description: 'Receita − despesas' }
+        exemptLimitCents: { type: string, description: 'Presunção (8% mercadoria / 32% serviço) − DAS' }
+        distributedCents: { type: string }
+        withholdingCents: { type: string }
+
+    DistributionPanel:
+      type: object
+      description: Painel de lucros do ano, com os meses, a parte de cada sócio e os avisos.
+      properties:
+        year: { type: integer }
+        resultYearCents: { type: string }
+        distributedYearCents: { type: string }
+        withholdingYearCents: { type: string }
+        reserveYearCents: { type: string }
+        availableCents: { type: string, description: 'Resultado do ano − distribuído' }
+        exemptLimitYearCents: { type: string }
+        exemptUsedCents: { type: string }
+        taxableYearCents: { type: string, description: 'Distribuído acima do limite isento' }
+        bookkeeping: { type: boolean }
+        withholdingEnabled: { type: boolean }
+        months: { type: array, items: { $ref: '#/components/schemas/DistributionPeriod' } }
+        partners:
+          type: array
+          items:
+            type: object
+            properties:
+              partnerId: { type: string, format: uuid }
+              code: { type: [string, 'null'], example: S0001 }
+              name: { type: [string, 'null'] }
+              grossCents: { type: string }
+              withholdingCents: { type: string }
+              netCents: { type: string }
+        alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              level: { type: string, enum: ['Crítico', 'Atenção', 'Informativo'], description: 'Os mesmos níveis do cockpit' }
+              text: { type: string }

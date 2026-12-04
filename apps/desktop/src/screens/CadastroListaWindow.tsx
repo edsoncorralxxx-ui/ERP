@@ -30,9 +30,9 @@ type Cadastro = {
 let novos = 0;
 const sit = (l: Linha) => (l.status === 'ATIVO' ? 'Ativo' : 'Inativo');
 const qtd = (v: unknown) => (v === null || v === undefined ? '' : decimalDaApi(String(v), 0));
-const ROLE_CADASTRO: Record<string, string> = { CLIENTE: 'CLIENTE', FORNECEDOR: 'FORNECEDOR', TRANSPORTADORA: 'TRANSPORTADORA' };
+const ROLE_CADASTRO: Record<string, string> = { CLIENTE: 'CLIENTE', FORNECEDOR: 'FORNECEDOR', TRANSPORTADORA: 'TRANSPORTADORA', SOCIO: 'SOCIO' };
 
-/** Os nove cadastros da lista do mock, com as colunas, larguras e o filtro de grupo de cada um. */
+/** Os cadastros em lista (os nove do mock e os sócios da Sprint 15), com as colunas, larguras e o filtro de grupo de cada um. */
 export const CADASTROS: Record<string, Cadastro> = {
   clientes: {
     titulo: 'Clientes', grupo: 'Grupo de clientes', grupoChave: 'group', busca: 'Código, nome, documento ou cidade', permissao: 'partner.read', criar: 'partner.create',
@@ -65,6 +65,16 @@ export const CADASTROS: Record<string, Cadastro> = {
       { rotulo: 'Situação', largura: '90px', chave: 'status', tipo: 'S' },
     ],
     abrir: (l) => ['partner', `${ROLE_CADASTRO[String(l.partnerRole)] ?? 'CLIENTE'}:${l.id}`],
+  },
+  socios: {
+    titulo: 'Sócios', grupo: 'Grupo', grupoChave: 'group', busca: 'Código, nome ou documento', permissao: 'partner.read', criar: 'partner.create',
+    colunas: [
+      { rotulo: 'Código', largura: '90px', chave: 'code' }, { rotulo: 'Nome', largura: 'minmax(0,1.7fr)', chave: 'legalName' },
+      { rotulo: 'CNPJ / CPF', largura: '150px', chave: 'cnpj' }, { rotulo: 'Cidade / UF', largura: 'minmax(0,1fr)', chave: 'cityUf' },
+      { rotulo: 'Lucros a pagar', largura: '130px', chave: 'balanceCents', tipo: 'R' },
+      { rotulo: 'Situação', largura: '90px', chave: 'status', tipo: 'S' },
+    ],
+    abrir: (l) => ['partner', `SOCIO:${l.id}`], novo: () => ['partner', `novo-SOCIO-${++novos}`],
   },
   transportadoras: {
     titulo: 'Transportadoras', grupo: 'Modal', grupoChave: 'modal', busca: 'Código, nome, documento ou cidade', permissao: 'partner.read', criar: 'partner.create',

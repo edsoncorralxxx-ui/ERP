@@ -69,6 +69,11 @@ export const WINDOW_KINDS = [
   'service-ticket',
   'preventive-plans',
   'preventive-plan',
+  'distributions',
+  'distribution',
+  'distribution-rules',
+  'distribution-rule',
+  'profit-panel',
 ] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
 export type WindowMode = 'normal' | 'minimized' | 'maximized';

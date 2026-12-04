@@ -38,6 +38,24 @@ class CadastrosQueries implements PartnerQueryApi, ItemQueryApi {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<SocioRef> socio(UUID id) {
+        return partners.findById(id).filter(p -> p.hasRole(Partner.Role.SOCIO)).map(CadastrosQueries::socioRef);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<SocioRef> activeSocios() {
+        return partners.list(null, Partner.Role.SOCIO, Partner.Status.ATIVO, 500).stream()
+                .map(s -> new SocioRef(s.id(), s.code(), s.legalName(), s.cnpj(), true)).toList();
+    }
+
+    private static SocioRef socioRef(Partner p) {
+        return new SocioRef(p.id(), p.code(), p.legalName(), p.cnpj() == null ? null : p.cnpj().formatted(),
+                p.status(Partner.Role.SOCIO) == Partner.Status.ATIVO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<ItemRef> item(UUID id) {
         return items.findById(id).map(i -> new ItemRef(i.id(), i.code(), i.description(), i.nature().name(), i.uom(),
                 i.status() == Partner.Status.ATIVO, i.referenceCost()));

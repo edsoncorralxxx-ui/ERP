@@ -29,7 +29,7 @@ public final class Partner {
     public enum Status { ATIVO, INATIVO }
 
     public enum Role {
-        CLIENTE("cliente"), FORNECEDOR("fornecedor"), TRANSPORTADORA("transportadora");
+        CLIENTE("cliente"), FORNECEDOR("fornecedor"), TRANSPORTADORA("transportadora"), SOCIO("sócio");
 
         private final String label;
 
@@ -281,6 +281,7 @@ public final class Partner {
         m.put("customerStatus", roles.containsKey(Role.CLIENTE) ? roles.get(Role.CLIENTE).name() : null);
         m.put("supplierStatus", roles.containsKey(Role.FORNECEDOR) ? roles.get(Role.FORNECEDOR).name() : null);
         m.put("carrierStatus", roles.containsKey(Role.TRANSPORTADORA) ? roles.get(Role.TRANSPORTADORA).name() : null);
+        m.put("partnerStatus", roles.containsKey(Role.SOCIO) ? roles.get(Role.SOCIO).name() : null);
         m.put("units", units.isEmpty() ? null : units.stream().map(Unit::summary).collect(Collectors.joining("; ")));
         m.put("contacts", contacts.isEmpty() ? null : contacts.stream().map(Contact::summary).collect(Collectors.joining("; ")));
         m.put("leadTimeDays", supplier.leadTimeDays() == null ? null : supplier.leadTimeDays().toString());

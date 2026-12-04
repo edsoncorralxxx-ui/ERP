@@ -270,6 +270,18 @@ public class TitleService implements TitleIssuanceApi, TitleQueryApi {
         return repository.activeReceivablesOf(counterpartyId).stream().map(TitleService::view).toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public PayableTotals payableTotals(java.time.YearMonth from, java.time.YearMonth to, List<String> excludedCategories) {
+        return repository.payableTotals(from, to, excludedCategories == null ? List.of() : excludedCategories);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long payablesByOrigin(String originType, java.time.YearMonth from, java.time.YearMonth to) {
+        return repository.payablesByOrigin(originType, from, to);
+    }
+
     @Transactional(readOnly = true)
     public List<FinancialTitleRepository.Summary> list(FinancialTitle.Direction direction, String search, UUID projectId,
                                                        UUID counterpartyId, FinancialTitleRepository.Filter filter, LocalDate today) {

@@ -76,6 +76,19 @@ public abstract class IntegrationTest {
                 update tax_company_profile set opted_since = null, revenue_recognition = 'COMPETENCIA', annual_limit_cents = 480000000,
                        sublimit_cents = 360000000, tolerance = 0.2, alert_threshold = 0.9, version = 1
                 """).update();
+        // Repasses (Sprint 15): ajustes, execuções, regras e a política de distribuição voltam ao padrão da migração.
+        jdbc.sql("delete from distribution_adjustment").update();
+        jdbc.sql("delete from distribution_run_line").update();
+        jdbc.sql("delete from distribution_run").update();
+        jdbc.sql("delete from distribution_rule_line").update();
+        jdbc.sql("delete from distribution_rule_revision").update();
+        jdbc.sql("delete from distribution_rule").update();
+        jdbc.sql("""
+                update distribution_policy set withholding_enabled = true, withholding_percent = 10.00,
+                       withholding_threshold_cents = 5000000, withholding_darf_code = '1841', withholding_due_day = 20,
+                       presumption_goods_percent = 8.00, presumption_services_percent = 32.00, exempt_deduction = 'DAS_TOTAL',
+                       bookkeeping = false, notes = null, version = 1, updated_at = null, updated_by = null
+                """).update();
         jdbc.sql("delete from document_title_invoicing").update();
         jdbc.sql("delete from document_title_link").update();
         jdbc.sql("delete from document_line").update();

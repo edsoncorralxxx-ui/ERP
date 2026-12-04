@@ -282,6 +282,7 @@ public class PartnerService {
             case CLIENTE -> "customerStatus";
             case FORNECEDOR -> "supplierStatus";
             case TRANSPORTADORA -> "carrierStatus";
+            case SOCIO -> "partnerStatus";
         };
     }
 
@@ -301,6 +302,7 @@ public class PartnerService {
             case CLIENTE -> "Cliente não encontrado.";
             case FORNECEDOR -> "Fornecedor não encontrado.";
             case TRANSPORTADORA -> "Transportadora não encontrada.";
+            case SOCIO -> "Sócio não encontrado.";
         });
     }
 }

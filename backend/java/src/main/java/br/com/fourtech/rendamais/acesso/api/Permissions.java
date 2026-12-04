@@ -144,6 +144,18 @@ public final class Permissions {
     public static final String PREVENTIVE_PLAN_REVISE = "preventive_plan.revise";
     /** Gerar os chamados das preventivas que vencem (GeneratePreventiveOrders). */
     public static final String PREVENTIVE_PLAN_GENERATE = "preventive_plan.generate";
+    /** Ver a distribuição de lucros: regras, execuções, painel e a política (Sprint 15). */
+    public static final String DISTRIBUTION_READ = "distribution.read";
+    /** Criar e revisar a regra: quem são os sócios e os percentuais (ReviseDistributionRule). */
+    public static final String DISTRIBUTION_RULE_REVISE = "distribution_rule.revise";
+    /** Simular, conferir e descartar a simulação (SimulateDistribution). */
+    public static final String DISTRIBUTION_SIMULATE = "distribution.simulate";
+    /** Confirmar a distribuição, gerando os títulos a pagar, e cancelá-la (ConfirmDistribution). */
+    public static final String DISTRIBUTION_CONFIRM = "distribution.confirm";
+    /** Registrar ajuste numa distribuição confirmada (AdjustDistribution). */
+    public static final String DISTRIBUTION_ADJUST = "distribution.adjust";
+    /** Mudar a política de distribuição: retenção da Lei 15.270/2025, presunção e escrituração. */
+    public static final String DISTRIBUTION_POLICY_ADMIN = "distribution_policy.admin";
 
     private Permissions() { }
 }

@@ -60,4 +60,11 @@ public interface FinancialTitleRepository {
 
     /** Data do último pagamento ou recebimento não estornado de cada título. */
     java.util.Map<java.util.UUID, java.time.LocalDate> lastSettlementDates(List<java.util.UUID> ids);
+
+    /** Soma dos títulos a pagar não cancelados por competência e por categoria, sem as categorias excluídas (Sprint 15). */
+    br.com.fourtech.rendamais.financeiro.api.TitleQueryApi.PayableTotals payableTotals(java.time.YearMonth from,
+            java.time.YearMonth to, java.util.List<String> excludedCategories);
+
+    /** Soma dos títulos a pagar não cancelados de uma origem, nas competências do intervalo. */
+    long payablesByOrigin(String originType, java.time.YearMonth from, java.time.YearMonth to);
 }

@@ -1442,14 +1442,14 @@ export type LeadImport = {
 
 // ───────────── Sprint 13: cadastros pelo mock ─────────────
 
-export type PapelParceiro = 'CLIENTE' | 'FORNECEDOR' | 'TRANSPORTADORA';
+export type PapelParceiro = 'CLIENTE' | 'FORNECEDOR' | 'TRANSPORTADORA' | 'SOCIO';
 export type TipoEndereco = 'COBRANCA' | 'ENTREGA' | 'UNIDADE' | 'FATURAMENTO';
 export type PerfilValor = string | number | boolean;
 
 export type PartnerUnit = CustomerUnit & { kind: TipoEndereco; isDefault: boolean };
 export type PartnerContact = CustomerContact & { primary: boolean; receivesInvoices: boolean };
 
-/** Parceiro como a rota do papel devolve (clientes, fornecedores ou transportadoras): `status` é o do papel da rota. */
+/** Parceiro como a rota do papel devolve (clientes, fornecedores, transportadoras ou sócios): `status` é o do papel da rota. */
 export type Partner = {
   id: string;
   code: string;
@@ -1462,6 +1462,7 @@ export type Partner = {
   customer: boolean;
   supplier: boolean;
   carrier: boolean;
+  socio: boolean;
   leadTimeDays: number | null;
   paymentTerms: string | null;
   suppliedCategories: CategoryRef[];
@@ -1739,4 +1740,155 @@ export type PreventivePlan = {
   createdBy: string;
   updatedAt: string | null;
   updatedBy: string | null;
+};
+
+// ───────────── Sprint 15: distribuição de lucros aos sócios ─────────────
+
+/** Política de distribuição (GET /distribution-policy): retenção, presunção e escrituração. */
+export type DistributionPolicy = {
+  withholdingEnabled: boolean;
+  withholdingPercent: string;
+  withholdingThresholdCents: string;
+  darfCode: string;
+  dueDay: number;
+  presumptionGoodsPercent: string;
+  presumptionServicesPercent: string;
+  exemptDeduction: 'DAS_TOTAL' | 'IRPJ';
+  bookkeeping: boolean;
+  notes: string | null;
+  version: string;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type DistributionRuleLine = { partnerId: string; partnerCode: string | null; partnerName: string | null; percent: string };
+
+/** Regra de rateio entre os sócios, com a revisão vigente (GET /distribution-rules). */
+export type DistributionRule = {
+  id: string;
+  code: string;
+  name: string;
+  base: 'RESULTADO' | 'FATURAMENTO' | 'RECEBIMENTO';
+  status: Situacao;
+  revision: number | null;
+  validFrom: string | null;
+  reservePercent: string | null;
+  notes: string | null;
+  revisions: number;
+  lines: DistributionRuleLine[];
+  version: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type DistributionRuleRevision = {
+  id: string;
+  revision: number;
+  validFrom: string;
+  reservePercent: string;
+  notes: string | null;
+  lines: DistributionRuleLine[];
+  createdAt: string;
+  createdBy: string;
+};
+
+export type SituacaoDistribuicao = 'SIMULADA' | 'CONFERIDA' | 'CONFIRMADA' | 'CANCELADA';
+
+export type DistributionRunLine = {
+  partnerId: string;
+  partnerCode: string | null;
+  partnerName: string | null;
+  percent: string;
+  grossCents: string;
+  withholdingCents: string;
+  netCents: string;
+  monthBeforeCents: string;
+  titleId: string | null;
+};
+
+/** Execução da distribuição numa competência (GET /distributions). */
+export type DistributionRun = {
+  id: string;
+  code: string;
+  ruleId: string;
+  ruleCode: string;
+  ruleName: string;
+  revision: number;
+  competence: string;
+  base: 'RESULTADO' | 'FATURAMENTO' | 'RECEBIMENTO';
+  baseCents: string;
+  availableCents: string;
+  exemptLimitCents: string;
+  reserveCents: string;
+  grossCents: string;
+  withholdingCents: string;
+  netCents: string;
+  taxableCents: string;
+  status: SituacaoDistribuicao;
+  memory: Record<string, string | number | boolean | null>;
+  confirmedOn: string | null;
+  cancelledOn: string | null;
+  statusReason: string | null;
+  notes: string | null;
+  withholdingTitleId: string | null;
+  lines: DistributionRunLine[];
+  version: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type DistributionAdjustment = {
+  id: string;
+  code: string;
+  partnerId: string | null;
+  partnerName: string | null;
+  deltaCents: string;
+  reason: string;
+  createdAt: string;
+  createdBy: string;
+};
+
+/** Resultado gerencial de uma competência (GET /distributions/period). */
+export type DistributionPeriod = {
+  competence: string;
+  revenueCents: string;
+  expenseCents: string;
+  dasCents: string;
+  resultCents: string;
+  exemptLimitCents: string;
+  distributedCents: string;
+  withholdingCents: string;
+};
+
+export type DistributionPartnerShare = {
+  partnerId: string;
+  code: string | null;
+  name: string | null;
+  grossCents: string;
+  withholdingCents: string;
+  netCents: string;
+};
+
+export type DistributionAlert = { level: 'Crítico' | 'Atenção' | 'Informativo'; text: string };
+
+/** Painel de lucros do ano (GET /distributions/panel). */
+export type DistributionPanel = {
+  year: number;
+  resultYearCents: string;
+  distributedYearCents: string;
+  withholdingYearCents: string;
+  reserveYearCents: string;
+  availableCents: string;
+  exemptLimitYearCents: string;
+  exemptUsedCents: string;
+  taxableYearCents: string;
+  bookkeeping: boolean;
+  withholdingEnabled: boolean;
+  months: DistributionPeriod[];
+  partners: DistributionPartnerShare[];
+  alerts: DistributionAlert[];
 };

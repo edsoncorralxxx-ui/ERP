@@ -5,8 +5,7 @@
     {
       "tela": "importacao",
       "motivo": "A importação entra pelas ações Importar das telas (lista de leads, BOM, histórico de receita); a tela própria vem com o épico B04."
-    },
-    {"tela": "repasses", "motivo": "O mock ainda não desenhou repasses; entra no menu de Contabilidade / Controladoria com a tela."}
+    }
   ],
   "modulos": [
     {
@@ -23,6 +22,7 @@
         {"rotulo": "Categorias", "janela": "cadastro-tabela/categorias", "fase": "Sprint 13"},
         {"rotulo": "Marcas", "janela": "cadastro-tabela/marcas", "fase": "Sprint 13"},
         {"rotulo": "Transportadoras", "janela": "cadastro-lista/transportadoras", "fase": "Sprint 13"},
+        {"rotulo": "Sócios", "janela": "cadastro-lista/socios", "fase": "Sprint 15"},
         {"rotulo": "Bancos", "janela": "cadastro-tabela/bancos", "fase": "Sprint 13"},
         {"rotulo": "Centros de Custo", "fase": "B03"},
         {"rotulo": "Planos de Contas", "fase": "B03"},
@@ -314,6 +314,9 @@
       "nome": "Contabilidade / Controladoria",
       "icone": "contabilidade",
       "itens": [
+        {"rotulo": "Distribuição de Lucros", "tela": "repasses", "janela": "distributions", "fase": "Sprint 15"},
+        {"rotulo": "Regras de Distribuição", "janela": "distribution-rules", "fase": "Sprint 15"},
+        {"rotulo": "Painel de Lucros", "janela": "profit-panel", "fase": "Sprint 15"},
         {"rotulo": "Plano de Contas", "fase": "B10/B14"},
         {"rotulo": "Lançamentos", "fase": "B10/B14"},
         {"rotulo": "Centros de Custo", "fase": "B10/B14"},

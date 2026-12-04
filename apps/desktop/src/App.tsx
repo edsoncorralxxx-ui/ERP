@@ -21,6 +21,11 @@ import { ServiceTicketsWindow } from './screens/ServiceTicketsWindow';
 import { ServiceTicketWindow } from './screens/ServiceTicketWindow';
 import { PreventivePlansWindow } from './screens/PreventivePlansWindow';
 import { PreventivePlanWindow } from './screens/PreventivePlanWindow';
+import { DistributionsWindow } from './screens/DistributionsWindow';
+import { DistributionWindow } from './screens/DistributionWindow';
+import { DistributionRulesWindow } from './screens/DistributionRulesWindow';
+import { DistributionRuleWindow } from './screens/DistributionRuleWindow';
+import { ProfitPanelWindow } from './screens/ProfitPanelWindow';
 import { CompanyProfileWindow } from './screens/CompanyProfileWindow';
 import { CustomerWindow } from './screens/CustomerWindow';
 import { CustomersWindow } from './screens/CustomersWindow';
@@ -145,6 +150,11 @@ const KINDS: Record<WindowKind, { title: string; size: { w: number; h: number } 
   'service-ticket': { title: 'Chamado de assistência', size: { w: 1120, h: 700 } },
   'preventive-plans': { title: 'Manutenções preventivas', size: { w: 1180, h: 640 } },
   'preventive-plan': { title: 'Plano de manutenção preventiva', size: { w: 920, h: 600 } },
+  distributions: { title: 'Distribuição de lucros', size: { w: 1180, h: 640 } },
+  distribution: { title: 'Distribuição de lucros aos sócios', size: { w: 1140, h: 720 } },
+  'distribution-rules': { title: 'Regras de distribuição', size: { w: 1100, h: 600 } },
+  'distribution-rule': { title: 'Regra de distribuição', size: { w: 980, h: 660 } },
+  'profit-panel': { title: 'Painel de lucros', size: { w: 1200, h: 780 } },
 };
 
 /** Título de abertura: as janelas genéricas (lista e tabela de cadastro, parceiro) dependem do registro. */
@@ -597,6 +607,16 @@ function Shell({ user, onLock, onSignOut }: { user: SessionUser; onLock: () => v
                         <PreventivePlansWindow />
                       ) : w.kind === 'preventive-plan' ? (
                         <PreventivePlanWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'distributions' ? (
+                        <DistributionsWindow />
+                      ) : w.kind === 'distribution' ? (
+                        <DistributionWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'distribution-rules' ? (
+                        <DistributionRulesWindow />
+                      ) : w.kind === 'distribution-rule' ? (
+                        <DistributionRuleWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'profit-panel' ? (
+                        <ProfitPanelWindow />
                       ) : w.kind === 'partner' ? (
                         <PartnerWindow recordKey={w.recordKey} />
                       ) : (

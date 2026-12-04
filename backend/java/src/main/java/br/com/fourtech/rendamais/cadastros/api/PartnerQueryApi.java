@@ -27,4 +27,13 @@ public interface PartnerQueryApi {
 
     /** Parceiro com o papel de fornecedor; vazio se não existe ou nunca foi fornecedor. */
     Optional<SupplierRef> supplier(UUID id);
+
+    /** Sócio da empresa (papel SOCIO, Sprint 15): beneficiário da distribuição de lucros. */
+    record SocioRef(UUID id, String code, String name, String document, boolean active) { }
+
+    /** Parceiro com o papel de sócio; vazio se não existe ou nunca foi sócio. */
+    Optional<SocioRef> socio(UUID id);
+
+    /** Sócios ativos, em ordem de nome. */
+    List<SocioRef> activeSocios();
 }

@@ -75,7 +75,8 @@ export function windowFor(it: MenuItem): Destino | undefined {
 
 /** Permissão de leitura de cada lista de cadastro (a mesma que a lista confere ao abrir). */
 const NEEDS_LISTA: Record<string, string> = {
-  clientes: 'partner.read', fornecedores: 'partner.read', contatos: 'partner.read', transportadoras: 'partner.read', colaboradores: 'employee.read',
+  clientes: 'partner.read', fornecedores: 'partner.read', contatos: 'partner.read', transportadoras: 'partner.read', socios: 'partner.read',
+  colaboradores: 'employee.read',
   produtos: 'item.read', servicos: 'item.read', materiais: 'item.read', depositos: 'stock.read',
 };
 
@@ -119,6 +120,11 @@ export const NEEDS: Partial<Record<WindowKind, string>> = {
   bom: 'bom.read',
   'bom-import': 'bom.update',
   'equipment-models': 'bom.read',
+  distributions: 'distribution.read',
+  distribution: 'distribution.read',
+  'distribution-rules': 'distribution.read',
+  'distribution-rule': 'distribution.read',
+  'profit-panel': 'distribution.read',
 };
 
 type DrawerProps = { open: boolean; view: RailView; onClose: () => void; onOpen: (kind: WindowKind, recordKey?: string) => void };

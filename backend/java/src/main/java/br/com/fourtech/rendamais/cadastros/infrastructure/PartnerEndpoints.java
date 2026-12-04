@@ -63,7 +63,8 @@ abstract class PartnerEndpoints {
     }
 
     record PartnerResponse(String id, String code, String legalName, String tradeName, String cnpj, String cnpjFormatted,
-                           String group, String status, boolean customer, boolean supplier, boolean carrier, Integer leadTimeDays,
+                           String group, String status, boolean customer, boolean supplier, boolean carrier, boolean socio,
+                           Integer leadTimeDays,
                            String paymentTerms, List<CategoryDto> suppliedCategories, List<UnitDto> units, List<ContactDto> contacts,
                            Map<String, Object> profile, String version, Instant createdAt, String createdBy, Instant updatedAt,
                            String updatedBy) {
@@ -72,7 +73,7 @@ abstract class PartnerEndpoints {
                     p.cnpj() == null ? null : p.cnpj().value(), p.cnpj() == null ? null : p.cnpj().formatted(), p.group(),
                     p.status(role).name(), p.status(Partner.Role.CLIENTE) == Partner.Status.ATIVO,
                     p.status(Partner.Role.FORNECEDOR) == Partner.Status.ATIVO, p.status(Partner.Role.TRANSPORTADORA) == Partner.Status.ATIVO,
-                    p.supplier().leadTimeDays(), p.supplier().paymentTerms(),
+                    p.status(Partner.Role.SOCIO) == Partner.Status.ATIVO, p.supplier().leadTimeDays(), p.supplier().paymentTerms(),
                     p.supplier().categories().stream().map(c -> new CategoryDto(c.id().toString(), c.name())).toList(),
                     p.units().stream().map(u -> new UnitDto(u.id().toString(), u.name(), u.street(), u.number(), u.district(),
                             u.city(), u.state(), u.postalCode(), u.cnpj() == null ? null : u.cnpj().value(),
