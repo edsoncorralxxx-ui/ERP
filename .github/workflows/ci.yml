@@ -62,7 +62,8 @@ jobs:
     # Só na branch principal e nas etiquetas: o .dmg leva alguns minutos e precisa de um runner macOS.
     if: github.ref == 'refs/heads/edsx-renda-main' || startsWith(github.ref, 'refs/tags/')
     needs: [app]
-    runs-on: macos-14
+    # macos-latest: o GitHub aponta para a versão de macOS que ainda recebe runners (macos-14 foi aposentada).
+    runs-on: macos-latest
     defaults:
       run:
         working-directory: apps/desktop
