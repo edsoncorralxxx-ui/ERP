@@ -248,7 +248,8 @@ describe('Equipamento', () => {
     const eq: Equipment = {
       id: 'e-1', code: 'EQ00001', model: 'Balança BF-200', modelId: 'md-1', modelCode: 'MD00001', modelName: 'Balança BF-200', itemId: null, projectId: 'pj-1', projectCode: 'PJ00001', orderCode: 'PV00001', customerId: 'c-1',
       customerCode: 'C00001', customerName: 'Fecularia Vale Ltda.', unitId: 'un-1', unitName: 'Matriz', serialNumber: null, notes: null, status: 'ATIVO',
-      acceptedOn: null, warrantyStart: null, version: '1', createdAt: '2026-09-27T12:00:00Z', createdBy: 'ana', updatedAt: null, updatedBy: null,
+      acceptedOn: null, warrantyStart: null, producedOn: null, warrantyMonths: null, warrantyEnd: null, version: '1',
+      createdAt: '2026-09-27T12:00:00Z', createdBy: 'ana', updatedAt: null, updatedBy: null,
     };
     const puts: TransportRequest[] = [];
     setTransport(async (req) => {

@@ -61,6 +61,14 @@ export const WINDOW_KINDS = [
   'crm-dashboard',
   'kanban',
   'cockpit-dados',
+  'production-orders',
+  'production-order',
+  'installations',
+  'installation',
+  'service-tickets',
+  'service-ticket',
+  'preventive-plans',
+  'preventive-plan',
 ] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
 export type WindowMode = 'normal' | 'minimized' | 'maximized';

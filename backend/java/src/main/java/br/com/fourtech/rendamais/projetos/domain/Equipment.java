@@ -20,8 +20,8 @@ import java.util.UUID;
  */
 public record Equipment(UUID id, String code, UUID projectId, UUID orderLineId, int lineSeq, String model, UUID modelId, UUID itemId,
                         UUID customerId, UUID unitId, String unitName, String serialNumber, String notes, Status status,
-                        LocalDate acceptedOn, LocalDate warrantyStart, long version, Instant createdAt, String createdBy,
-                        Instant updatedAt, String updatedBy) {
+                        LocalDate acceptedOn, LocalDate warrantyStart, LocalDate producedOn, Integer warrantyMonths, long version,
+                        Instant createdAt, String createdBy, Instant updatedAt, String updatedBy) {
 
     public enum Status { ATIVO, CANCELADO }
 
@@ -36,7 +36,7 @@ public record Equipment(UUID id, String code, UUID projectId, UUID orderLineId, 
     public static Equipment create(String code, Project project, UUID orderLineId, int lineSeq, String model, UUID modelId,
                                    UUID itemId, Instant now, String actor) {
         return new Equipment(UUID.randomUUID(), code, project.id(), orderLineId, lineSeq, model, modelId, itemId, project.customerId(),
-                project.unitId(), project.unitName(), null, null, Status.ATIVO, null, null, 1, now, actor, now, actor);
+                project.unitId(), project.unitName(), null, null, Status.ATIVO, null, null, null, null, 1, now, actor, now, actor);
     }
 
     /** UpdateEquipment: número de série (único por modelo, conferido pelo caso de uso) e observações. */
@@ -51,13 +51,42 @@ public record Equipment(UUID id, String code, UUID projectId, UUID orderLineId, 
         if (n != null && n.length() > 1000) issues.add(new FieldIssue("notes", "Máximo de 1000 caracteres."));
         if (!issues.isEmpty()) throw new RuleViolationException("EQUIPMENT_INVALID", "Corrija os campos indicados.", issues);
         return new Equipment(id, code, projectId, orderLineId, lineSeq, model, modelId, itemId, customerId, unitId, unitName, serial, n,
-                status, acceptedOn, warrantyStart, version + 1, createdAt, createdBy, now, actor);
+                status, acceptedOn, warrantyStart, producedOn, warrantyMonths, version + 1, createdAt, createdBy, now, actor);
     }
 
     public Equipment cancel(Instant now, String actor) {
         if (status == Status.CANCELADO) return this;
         return new Equipment(id, code, projectId, orderLineId, lineSeq, model, modelId, itemId, customerId, unitId, unitName, serialNumber,
-                notes, Status.CANCELADO, acceptedOn, warrantyStart, version + 1, createdAt, createdBy, now, actor);
+                notes, Status.CANCELADO, acceptedOn, warrantyStart, producedOn, warrantyMonths, version + 1, createdAt, createdBy, now, actor);
+    }
+
+    /** Produção concluída (ordem de produção concluída, Sprint 14): a data fica no equipamento. */
+    public Equipment produced(LocalDate on, Instant now, String actor) {
+        requireActive();
+        return new Equipment(id, code, projectId, orderLineId, lineSeq, model, modelId, itemId, customerId, unitId, unitName, serialNumber,
+                notes, status, acceptedOn, warrantyStart, on, warrantyMonths, version + 1, createdAt, createdBy, now, actor);
+    }
+
+    /**
+     * Aceite do cliente registrado na instalação (PD-015): a data real de aceite é o início da garantia, com o prazo em meses
+     * dos termos do contrato. Nunca vem da previsão.
+     */
+    public Equipment accepted(LocalDate on, int months, Instant now, String actor) {
+        requireActive();
+        return new Equipment(id, code, projectId, orderLineId, lineSeq, model, modelId, itemId, customerId, unitId, unitName, serialNumber,
+                notes, status, on, on, producedOn, months, version + 1, createdAt, createdBy, now, actor);
+    }
+
+    /** Último dia da garantia; vazio até o aceite. */
+    public LocalDate warrantyEnd() {
+        if (warrantyStart == null || warrantyMonths == null) return null;
+        return warrantyStart.plusMonths(warrantyMonths).minusDays(1);
+    }
+
+    private void requireActive() {
+        if (status == Status.CANCELADO) {
+            throw new InvalidStateException("O equipamento " + code + " foi cancelado com o pedido.");
+        }
     }
 
     public Map<String, String[]> diff(Equipment other) {

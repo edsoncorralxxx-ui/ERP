@@ -91,13 +91,13 @@
       "id": "producao",
       "nome": "Produção",
       "responsabilidade": "Ordens, roteiros, apontamentos de execução/horas/consumo/perdas; libera conforme revisão, materiais e inspeção",
-      "dependsOn": ["kernel", "plataforma", "cadastros", "projetos", "engenharia", "estoque", "qualidade"]
+      "dependsOn": ["kernel", "acesso", "auditoria", "plataforma", "cadastros", "projetos", "engenharia", "estoque", "qualidade"]
     },
     {
       "id": "instalacao",
       "nome": "Instalação e entrega",
       "responsabilidade": "Agenda, equipe, execução, despesas, testes, pendências, aceite real",
-      "dependsOn": ["kernel", "plataforma", "cadastros", "projetos", "qualidade", "financeiro"]
+      "dependsOn": ["kernel", "acesso", "auditoria", "plataforma", "cadastros", "projetos", "qualidade", "financeiro"]
     },
     {
       "id": "documentos",
@@ -109,7 +109,7 @@
       "id": "posvenda",
       "nome": "Pós-venda",
       "responsabilidade": "Chamados, diagnóstico, ordens de serviço, peças/horas/despesas, garantia, planos e ocorrências preventivas",
-      "dependsOn": ["kernel", "plataforma", "cadastros", "projetos", "estoque", "qualidade"]
+      "dependsOn": ["kernel", "acesso", "auditoria", "plataforma", "cadastros", "projetos", "estoque", "qualidade"]
     },
     {
       "id": "custos",

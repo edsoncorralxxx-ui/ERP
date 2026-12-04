@@ -29,6 +29,17 @@ public record Project(UUID id, String code, String name, UUID orderId, String or
                 contractDelivery, contractCents, null, 1, now, actor, now, actor);
     }
 
+    /**
+     * Avança o estágio pela execução (Sprint 14): a ordem de produção liberada leva a Produção, a produção concluída de todos
+     * os equipamentos ou a instalação iniciada leva a Instalação e o aceite de todos leva a Aceito. Nunca volta; projeto
+     * encerrado não muda.
+     */
+    public Project advanceTo(Stage target, Instant now, String actor) {
+        if (stage == Stage.ENCERRADO || target.ordinal() <= stage.ordinal()) return this;
+        return new Project(id, code, name, orderId, orderCode, customerId, unitId, unitName, target, contractDelivery, contractCents,
+                closedReason, version + 1, createdAt, createdBy, now, actor);
+    }
+
     /** Encerra o projeto de um pedido cancelado; só enquanto nada foi executado (PLANEJADO). */
     public Project closeForCancellation(String reason, Instant now, String actor) {
         if (stage == Stage.ENCERRADO) return this;

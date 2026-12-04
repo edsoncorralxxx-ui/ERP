@@ -98,11 +98,14 @@ class JdbcProjectRepository implements ProjectRepository {
     @Override
     public boolean update(Equipment e, long expectedVersion) {
         return jdbc.sql("""
-                update equipment set serial_number = :serial, notes = :notes, status = :status, version = :version,
+                update equipment set serial_number = :serial, notes = :notes, status = :status, accepted_on = :accepted,
+                       warranty_start = :warranty, produced_on = :produced, warranty_months = :months, version = :version,
                        updated_at = :updatedAt, updated_by = :updatedBy
                  where id = :id and version = :expected
                 """)
                 .param("serial", e.serialNumber()).param("notes", e.notes()).param("status", e.status().name())
+                .param("accepted", date(e.acceptedOn())).param("warranty", date(e.warrantyStart()))
+                .param("produced", date(e.producedOn())).param("months", e.warrantyMonths())
                 .param("version", e.version()).param("updatedAt", ts(e.updatedAt())).param("updatedBy", e.updatedBy())
                 .param("id", e.id()).param("expected", expectedVersion)
                 .update() == 1;
@@ -117,6 +120,11 @@ class JdbcProjectRepository implements ProjectRepository {
     @Override
     public Optional<ProjectSummary> findProject(UUID id) {
         return jdbc.sql(PROJECTS + " where pr.id = :id").param("id", id).query(JdbcProjectRepository::projectSummary).optional();
+    }
+
+    @Override
+    public Optional<Project> findProjectForUpdate(UUID id) {
+        return jdbc.sql("select * from project where id = :id for update").param("id", id).query(JdbcProjectRepository::project).optional();
     }
 
     @Override
@@ -281,7 +289,7 @@ class JdbcProjectRepository implements ProjectRepository {
                 rs.getObject("model_id", UUID.class), rs.getObject("item_id", UUID.class), rs.getObject("customer_id", UUID.class), rs.getObject("unit_id", UUID.class),
                 rs.getString("unit_name"), rs.getString("serial_number"), rs.getString("notes"),
                 Equipment.Status.valueOf(rs.getString("status")), localDate(rs, "accepted_on"), localDate(rs, "warranty_start"),
-                rs.getLong("version"), instant(rs, "created_at"), rs.getString("created_by"), instant(rs, "updated_at"),
+                localDate(rs, "produced_on"), (Integer) rs.getObject("warranty_months"), rs.getLong("version"), instant(rs, "created_at"), rs.getString("created_by"), instant(rs, "updated_at"),
                 rs.getString("updated_by"));
     }
 

@@ -30,8 +30,8 @@ import java.util.UUID;
 /**
  * Meu cockpit do mock (Sprint 13): os oito indicadores, os gráficos, o que precisa de atenção e as próximas entregas,
  * calculados com os dados que os módulos já gravam — notas de saída (faturamento), pedidos de venda (carteira), CRM
- * (funil), contas e movimentos (caixa), projetos e equipamentos (instalações e entregas) e saldos de estoque com o mínimo
- * da ficha do item. Ordens de produção e chamados de pós-venda ainda não têm módulo: vêm nulos e a tela diz isso. Cada
+ * (funil), contas e movimentos (caixa), projetos, equipamentos e instalações (instalações e entregas), ordens de produção
+ * (Sprint 14), chamados de pós-venda (Sprint 14) e saldos de estoque com o mínimo da ficha do item. Cada
  * indicador exige a permissão de leitura do seu módulo; sem ela vem nulo. A análise com IA do mock vira regras (ADR-014).
  *
  * <p>{@code period}: AAAA-MM (mês), AAAA-Tn (trimestre) ou AAAA (ano). {@code compare}: ANTERIOR (período anterior do
@@ -78,7 +78,7 @@ class CockpitController {
     public record Cockpit(String period, String periodLabel, String compare, String compareLabel, String referenceDate,
                           Kpi billing, Kpi backlog, Integer backlogEquipment, Kpi funnel, Integer funnelOpen, Kpi cash,
                           Kpi production, Kpi installations, Kpi tickets, Kpi stockBelowMin, List<String> stockBelowMinNames,
-                          Chart billingVsTarget, List<Slice> revenueMix, Chart backlogByMonth, Chart cashFlow, Chart production2,
+                          Chart billingVsTarget, List<Slice> revenueMix, Chart backlogByMonth, Chart cashFlow, Chart productionByWeek,
                           Chart funnelByStage, List<Alert> alerts, List<Delivery> deliveries) { }
 
     @GetMapping("/api/v1/cockpit")
@@ -168,6 +168,25 @@ class CockpitController {
             entregas = entregas(today);
         }
 
+        Kpi producao = null;
+        Chart producaoSemanal = null;
+        if (u.can(Permissions.PRODUCTION_ORDER_READ)) {
+            long atrasadas = jdbc.sql("""
+                    select count(*) from production_order where status in ('PLANEJADA', 'LIBERADA', 'EM_PRODUCAO', 'SUSPENSA') and planned_end < :h
+                    """).param("h", Date.valueOf(today)).query(Long.class).single();
+            producao = new Kpi(ordensEmAndamento(ref), ordensEmAndamento(refBase), ult9.stream().map(m -> ordensEmAndamento(fimDe(m, today))).toList(),
+                    atrasadas == 0 ? null : atrasadas + (atrasadas == 1 ? " atrasada" : " atrasadas"));
+            producaoSemanal = producaoPorSemana(today);
+        }
+
+        Kpi chamados = null;
+        if (u.can(Permissions.SERVICE_TICKET_READ)) {
+            long foraDoPrazo = jdbc.sql("select count(*) from service_ticket where status in ('ABERTO', 'EM_ATENDIMENTO') and due_date < :h")
+                    .param("h", Date.valueOf(today)).query(Long.class).single();
+            chamados = new Kpi(chamadosAbertos(ref), chamadosAbertos(refBase), ult9.stream().map(m -> chamadosAbertos(fimDe(m, today))).toList(),
+                    foraDoPrazo == 0 ? null : foraDoPrazo + " fora do prazo");
+        }
+
         Kpi estoque = null;
         List<String> nomesEstoque = List.of();
         List<Map<String, Object>> abaixo = List.of();
@@ -182,8 +201,8 @@ class CockpitController {
             case "ANO_ANTERIOR" -> base.label();
             case "META" -> "meta";
             default -> rotuloAnterior(p);
-        }, ref.toString(), billing, backlog, backlogEquip, funnel, funnelOpen, cash, null, inst, null, estoque, nomesEstoque,
-                fatMeta, mix, carteira, fluxo, null, funil, alertas, entregas);
+        }, ref.toString(), billing, backlog, backlogEquip, funnel, funnelOpen, cash, producao, inst, chamados, estoque, nomesEstoque,
+                fatMeta, mix, carteira, fluxo, producaoSemanal, funil, alertas, entregas);
     }
 
     public record Coluna(String title, String width, String type) { }
@@ -259,18 +278,21 @@ class CockpitController {
             case "instalacoes" -> {
                 CurrentUserHolder.require(Permissions.PROJECT_READ);
                 List<Map<String, Object>> rows = jdbc.sql("""
-                        select pj.id, pj.contract_delivery, pt.legal_name, coalesce(e.model, '') || coalesce(' nº ' || e.serial_number, ''),
-                               coalesce(u.city || ' / ' || u.state, pj.unit_name, '—'), pj.code, pj.stage
+                        select pj.id, coalesce(i.planned_start, pj.contract_delivery), pt.legal_name,
+                               coalesce(e.model, '') || coalesce(' nº ' || e.serial_number, ''),
+                               coalesce(u.city || ' / ' || u.state, pj.unit_name, '—'), coalesce(i.code, pj.code), pj.stage, i.status
                           from equipment e join project pj on pj.id = e.project_id join partner pt on pt.id = e.customer_id
                           left join partner_unit u on u.id = e.unit_id
-                         where pj.contract_delivery >= :f and pj.contract_delivery < :t and pj.stage not in ('ACEITO', 'ENCERRADO')
-                         order by pj.contract_delivery, pt.legal_name, e.line_seq
+                          left join installation i on i.equipment_id = e.id and i.status <> 'CANCELADA'
+                         where coalesce(i.planned_start, pj.contract_delivery) >= :f and coalesce(i.planned_start, pj.contract_delivery) < :t
+                           and pj.stage <> 'ENCERRADO' and e.status = 'ATIVO'
+                         order by 2, pt.legal_name, e.line_seq
                         """).param("f", Date.valueOf(today)).param("t", Date.valueOf(today.plusDays(30)))
                         .query((rs, n) -> linha(rs.getObject(1), List.of(br(rs.getDate(2)), rs.getString(3), rs.getString(4), rs.getString(5),
-                                rs.getString(6)), etapaProjeto(rs.getString(7)))).list();
-                yield new Detalhe(key, "Instalações programadas", "Próximos 30 dias, pela entrega contratual dos projetos", "instalacoes",
+                                rs.getString(6)), rs.getString(8) != null ? situacaoInstalacao(rs.getString(8)) : etapaProjeto(rs.getString(7)))).list();
+                yield new Detalhe(key, "Instalações programadas", "Próximos 30 dias, pela instalação programada ou pela entrega contratual", "instalacoes",
                         "Instalações", "count", rows.size(), List.of(new Coluna("Data", "90px", ""), new Coluna("Cliente", null, ""),
-                        new Coluna("Equipamento", null, ""), new Coluna("Cidade / UF", "170px", ""), new Coluna("Projeto", "110px", ""),
+                        new Coluna("Equipamento", null, ""), new Coluna("Cidade / UF", "170px", ""), new Coluna("Instalação / projeto", "130px", ""),
                         new Coluna("Etapa", "150px", "badge")), rows, "project");
             }
             case "estoque" -> {
@@ -282,8 +304,40 @@ class CockpitController {
                         new Coluna("Disponível", "100px", "num"), new Coluna("Mínimo", "90px", "num"), new Coluna("Em pedido", "90px", "num"),
                         new Coluna("Fornecedor", null, ""), new Coluna("Situação", "110px", "badge")), rows, "item");
             }
-            case "producao", "chamados" -> throw new RuleViolationException("COCKPIT_MODULE_MISSING",
-                    ("producao".equals(key) ? "Ordens de produção" : "Chamados de pós-venda") + " ainda não têm módulo no sistema.", List.of());
+            case "producao" -> {
+                CurrentUserHolder.require(Permissions.PRODUCTION_ORDER_READ);
+                List<Map<String, Object>> rows = jdbc.sql("""
+                        select o.id, o.code, pt.legal_name, coalesce(m.name, e.model) || coalesce(' nº ' || e.serial_number, ''), o.planned_end,
+                               (select count(*) from production_step s where s.order_id = o.id and s.status = 'CONCLUIDA') || ' de '
+                               || (select count(*) from production_step s where s.order_id = o.id), o.status
+                          from production_order o join equipment e on e.id = o.equipment_id join partner pt on pt.id = e.customer_id
+                          left join equipment_model m on m.id = e.model_id
+                         where o.status in ('LIBERADA', 'EM_PRODUCAO', 'SUSPENSA')
+                         order by o.planned_end, o.code
+                        """).query((rs, n) -> linha(rs.getObject(1), List.of(rs.getString(2), rs.getString(3), rs.getString(4), br(rs.getDate(5)),
+                        rs.getString(6)), rs.getDate(5).toLocalDate().isBefore(today) ? "Atrasada" : situacaoOrdem(rs.getString(7)))).list();
+                yield new Detalhe(key, "Ordens de produção em andamento", "Ordens liberadas, em produção e suspensas, pelo término previsto",
+                        "producao", "Ordens", "count", rows.size(), List.of(new Coluna("Ordem", "100px", ""), new Coluna("Cliente", null, ""),
+                        new Coluna("Equipamento", null, ""), new Coluna("Término previsto", "110px", ""), new Coluna("Etapas", "90px", ""),
+                        new Coluna("Situação", "120px", "badge")), rows, "production-order");
+            }
+            case "chamados" -> {
+                CurrentUserHolder.require(Permissions.SERVICE_TICKET_READ);
+                List<Map<String, Object>> rows = jdbc.sql("""
+                        select t.id, t.code, t.opened_on, pt.legal_name, coalesce(m.name, e.model) || coalesce(' nº ' || e.serial_number, ''),
+                               t.priority, t.due_date, t.status
+                          from service_ticket t join equipment e on e.id = t.equipment_id join partner pt on pt.id = t.customer_id
+                          left join equipment_model m on m.id = e.model_id
+                         where t.status in ('ABERTO', 'EM_ATENDIMENTO')
+                         order by t.due_date, t.code
+                        """).query((rs, n) -> linha(rs.getObject(1), List.of(rs.getString(2), br(rs.getDate(3)), rs.getString(4), rs.getString(5),
+                        prioridade(rs.getString(6)), br(rs.getDate(7))), rs.getDate(7).toLocalDate().isBefore(today) ? "Atrasado"
+                        : "EM_ATENDIMENTO".equals(rs.getString(8)) ? "Em atendimento" : "Aberto")).list();
+                yield new Detalhe(key, "Chamados de pós-venda abertos", "Chamados abertos e em atendimento, pelo prazo de atendimento",
+                        "posvenda", "Chamados", "count", rows.size(), List.of(new Coluna("Chamado", "100px", ""), new Coluna("Abertura", "90px", ""),
+                        new Coluna("Cliente", null, ""), new Coluna("Equipamento", null, ""), new Coluna("Prioridade", "90px", ""),
+                        new Coluna("Prazo", "90px", ""), new Coluna("Situação", "120px", "badge")), rows, "service-ticket");
+            }
             default -> throw new br.com.fourtech.rendamais.kernel.NotFoundException("Indicador não encontrado.");
         };
     }
@@ -390,12 +444,47 @@ class CockpitController {
                 """).param("f", Date.valueOf(from)).param("t", Date.valueOf(to)).query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
     }
 
-    /** Equipamentos com entrega contratual no intervalo (instalações programadas). */
+    /**
+     * Instalações no intervalo: a data prevista da instalação programada (Sprint 14) ou, para o equipamento ainda sem
+     * instalação, a entrega contratual do projeto.
+     */
     private long instalacoes(LocalDate from, LocalDate to) {
         return jdbc.sql("""
                 select count(*) from equipment e join project pj on pj.id = e.project_id
-                 where pj.contract_delivery >= :f and pj.contract_delivery < :t and pj.stage <> 'ENCERRADO'
+                  left join installation i on i.equipment_id = e.id and i.status <> 'CANCELADA'
+                 where pj.stage <> 'ENCERRADO' and e.status = 'ATIVO'
+                   and coalesce(i.planned_start, pj.contract_delivery) >= :f and coalesce(i.planned_start, pj.contract_delivery) < :t
                 """).param("f", Date.valueOf(from)).param("t", Date.valueOf(to)).query(Long.class).single();
+    }
+
+    /** Ordens de produção em andamento no dia: liberadas até o dia e não concluídas nem canceladas até ele. */
+    private long ordensEmAndamento(LocalDate ref) {
+        return jdbc.sql("""
+                select count(*) from production_order
+                 where released_on <= :r and (completed_on is null or completed_on > :r) and (cancelled_on is null or cancelled_on > :r)
+                """).param("r", Date.valueOf(ref)).query(Long.class).single();
+    }
+
+    /** Chamados abertos no dia: abertos até o dia e não encerrados até ele (os cancelados não contam). */
+    private long chamadosAbertos(LocalDate ref) {
+        return jdbc.sql("""
+                select count(*) from service_ticket
+                 where opened_on <= :r and status <> 'CANCELADO' and (closed_on is null or closed_on > :r)
+                """).param("r", Date.valueOf(ref)).query(Long.class).single();
+    }
+
+    /** Equipamentos com a produção concluída por semana (segunda a domingo), nas 8 últimas semanas. */
+    private Chart producaoPorSemana(LocalDate today) {
+        LocalDate segunda = today.minusDays(today.getDayOfWeek().getValue() - 1L);
+        List<String> cats = new ArrayList<>();
+        List<Long> valores = new ArrayList<>();
+        for (int i = 7; i >= 0; i--) {
+            LocalDate ini = segunda.minusWeeks(i);
+            cats.add(ini.format(DateTimeFormatter.ofPattern("dd/MM")));
+            valores.add(jdbc.sql("select count(*) from production_order where status = 'CONCLUIDA' and completed_on >= :f and completed_on < :t")
+                    .param("f", Date.valueOf(ini)).param("t", Date.valueOf(ini.plusDays(7))).query(Long.class).single());
+        }
+        return new Chart(cats, List.of(new Series("Concluídas", valores)));
     }
 
     private List<Delivery> entregas(LocalDate today) {
@@ -447,6 +536,33 @@ class CockpitController {
                     """).param("h", Date.valueOf(today)).query((rs, n) -> a.add(new Alert("Projetos", "rp-ico-projetos",
                     rs.getString(1) + " — " + rs.getString(3) + " atrasado " + ChronoUnit.DAYS.between(rs.getDate(4).toLocalDate(), today) + " dias",
                     br(rs.getDate(4)), "Atrasada", "project", null))).list();
+        }
+        if (u.can(Permissions.PRODUCTION_ORDER_READ)) {
+            jdbc.sql("""
+                    select o.id, o.code, pt.legal_name, o.planned_end from production_order o join equipment e on e.id = o.equipment_id
+                      join partner pt on pt.id = e.customer_id
+                     where o.status in ('PLANEJADA', 'LIBERADA', 'EM_PRODUCAO', 'SUSPENSA') and o.planned_end < :h order by o.planned_end limit 3
+                    """).param("h", Date.valueOf(today)).query((rs, n) -> a.add(new Alert("Produção", "rp-ico-producao",
+                    rs.getString(2) + " — " + rs.getString(3) + " atrasada " + ChronoUnit.DAYS.between(rs.getDate(4).toLocalDate(), today) + " dias",
+                    br(rs.getDate(4)), "Atrasada", "production-order", rs.getObject(1).toString()))).list();
+        }
+        if (u.can(Permissions.SERVICE_TICKET_READ)) {
+            jdbc.sql("""
+                    select t.id, t.code, pt.legal_name, t.due_date, t.priority from service_ticket t join partner pt on pt.id = t.customer_id
+                     where t.status in ('ABERTO', 'EM_ATENDIMENTO') and t.due_date < :h order by t.due_date limit 3
+                    """).param("h", Date.valueOf(today)).query((rs, n) -> a.add(new Alert("Pós-venda", "rp-ico-posvenda",
+                    rs.getString(2) + " — " + rs.getString(3) + " fora do prazo de atendimento", br(rs.getDate(4)),
+                    "CRITICA".equals(rs.getString(5)) || "ALTA".equals(rs.getString(5)) ? "Crítico" : "Atenção", "service-ticket",
+                    rs.getObject(1).toString()))).list();
+        }
+        if (u.can(Permissions.INSTALLATION_READ)) {
+            jdbc.sql("""
+                    select i.id, i.code, pt.legal_name, i.completed_on from installation i join equipment e on e.id = i.equipment_id
+                      join partner pt on pt.id = e.customer_id
+                     where i.status = 'CONCLUIDA' and i.completed_on <= :d order by i.completed_on limit 2
+                    """).param("d", Date.valueOf(today.minusDays(7))).query((rs, n) -> a.add(new Alert("Instalações", "rp-ico-instalacoes",
+                    rs.getString(2) + " — " + rs.getString(3) + " concluída há " + ChronoUnit.DAYS.between(rs.getDate(4).toLocalDate(), today)
+                    + " dias sem o aceite do cliente", br(rs.getDate(4)), "Atenção", "installation", rs.getObject(1).toString()))).list();
         }
         abaixo.stream().filter(r -> "Crítico".equals(r.get("level"))).limit(3).forEach(r -> a.add(new Alert("Estoque", "rp-ico-estoque",
                 r.get("description") + ": " + r.get("onHand") + " em estoque, mínimo " + r.get("min"), "Hoje", "Crítico", "item", r.get("id").toString())));
@@ -562,6 +678,34 @@ class CockpitController {
             case "INSTALACAO" -> "Aguardando instalação";
             case "ACEITO" -> "Aceito";
             default -> "Encerrado";
+        };
+    }
+
+    private static String situacaoOrdem(String status) {
+        return switch (status) {
+            case "LIBERADA" -> "Liberada";
+            case "EM_PRODUCAO" -> "Em produção";
+            case "SUSPENSA" -> "Suspensa";
+            default -> status;
+        };
+    }
+
+    private static String situacaoInstalacao(String status) {
+        return switch (status) {
+            case "PROGRAMADA" -> "Programada";
+            case "EM_ANDAMENTO" -> "Em instalação";
+            case "CONCLUIDA" -> "Aguardando aceite";
+            case "ACEITA" -> "Aceita";
+            default -> status;
+        };
+    }
+
+    private static String prioridade(String p) {
+        return switch (p) {
+            case "CRITICA" -> "Crítica";
+            case "ALTA" -> "Alta";
+            case "MEDIA" -> "Média";
+            default -> "Baixa";
         };
     }
 

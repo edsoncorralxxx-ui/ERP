@@ -9,9 +9,10 @@ import { tratarFalha } from './comum/Falhas';
 import { GradeHistorico } from './comum/GradeHistorico';
 import { seloEquipamento } from './comum/Selos';
 import { EquipmentBomPanel } from './EquipmentBomPanel';
+import { EquipmentExecutionPanel } from './EquipmentExecutionPanel';
 import { EQUIPAMENTOS_ALTERADOS } from './EquipmentsWindow';
 
-type Tab = 'geral' | 'bom' | 'historico';
+type Tab = 'geral' | 'execucao' | 'bom' | 'historico';
 type Form = { serialNumber: string; notes: string };
 
 const toForm = (e: Equipment): Form => ({ serialNumber: e.serialNumber ?? '', notes: e.notes ?? '' });
@@ -99,7 +100,7 @@ export function EquipmentWindow({ recordKey }: { recordKey: string }) {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (conflito !== null) return;
     if (e.altKey) {
-      const alvo: Record<string, Tab> = { g: 'geral', b: 'bom', h: 'historico' };
+      const alvo: Record<string, Tab> = { g: 'geral', x: 'execucao', b: 'bom', h: 'historico' };
       const t = alvo[e.key.toLowerCase()];
       if (!t) return;
       e.preventDefault();
@@ -130,6 +131,7 @@ export function EquipmentWindow({ recordKey }: { recordKey: string }) {
   const classeCampo = `rp-field${somenteLeitura ? ' rp-field--readonly' : ''}`;
   const tabs: [Tab, ReactNode][] = [
     ['geral', <span><u>G</u>eral</span>],
+    ['execucao', <span>E<u>x</u>ecução</span>],
     ['bom', <span><u>B</u>OM</span>],
     ['historico', <span><u>H</u>istórico</span>],
   ];
@@ -203,9 +205,16 @@ export function EquipmentWindow({ recordKey }: { recordKey: string }) {
                   <span className="rp-label">Aceite</span>
                   <span />
                   <input className="rp-field rp-field--readonly rp-field--curto" readOnly aria-label="Aceite" value={dataDaApi(eq.acceptedOn)} placeholder="Na instalação" />
+                  <span className="rp-label">Produção concluída</span>
+                  <span />
+                  <input className="rp-field rp-field--readonly rp-field--curto" readOnly aria-label="Produção concluída" value={dataDaApi(eq.producedOn)} placeholder="Na ordem de produção" />
                   <span className="rp-label">Início da garantia</span>
                   <span />
                   <input className="rp-field rp-field--readonly rp-field--curto" readOnly aria-label="Início da garantia" value={dataDaApi(eq.warrantyStart)} placeholder="No aceite" />
+                  <span className="rp-label">Garantia até</span>
+                  <span />
+                  <input className="rp-field rp-field--readonly" readOnly aria-label="Garantia até"
+                    value={eq.warrantyEnd ? `${dataDaApi(eq.warrantyEnd)} (${eq.warrantyMonths} meses)` : ''} placeholder="Pelos termos do aceite" />
                   <label className="rp-label" htmlFor={fid('obs')}>Observações</label>
                   <span />
                   <textarea id={fid('obs')} className={`${classeCampo} rp-field--note`} value={form.notes} maxLength={1000} readOnly={somenteLeitura} aria-invalid={!!erros.notes}
@@ -224,6 +233,8 @@ export function EquipmentWindow({ recordKey }: { recordKey: string }) {
                     </>
                   )}
                 </div>
+              ) : tab === 'execucao' ? (
+                <EquipmentExecutionPanel equipamento={eq} />
               ) : tab === 'bom' ? (
                 can('bom.read') ? (
                   <EquipmentBomPanel equipmentId={eq.id} ativo={eq.status === 'ATIVO'} />

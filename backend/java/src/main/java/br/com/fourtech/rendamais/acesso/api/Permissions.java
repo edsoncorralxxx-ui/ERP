@@ -112,6 +112,38 @@ public final class Permissions {
     public static final String ATTACHMENT_READ = "attachment.read";
     /** Anexar e remover arquivos. */
     public static final String ATTACHMENT_UPDATE = "attachment.update";
+    /** Ver ordens de produção, etapas e apontamentos (Sprint 14). */
+    public static final String PRODUCTION_ORDER_READ = "production_order.read";
+    /** Abrir, alterar, suspender, retomar e cancelar ordem de produção (CreateProductionOrder). */
+    public static final String PRODUCTION_ORDER_CREATE = "production_order.create";
+    /** Liberar a ordem para a fábrica (ReleaseProductionOrder). */
+    public static final String PRODUCTION_ORDER_RELEASE = "production_order.release";
+    /** Apontar horas e concluir etapas (ReportProduction). */
+    public static final String PRODUCTION_ENTRY_POST = "production_entry.post";
+    /** Concluir a ordem de produção (CompleteProductionOrder). */
+    public static final String PRODUCTION_ORDER_COMPLETE = "production_order.complete";
+    /** Ver instalações, diário, despesas, pendências e aceite (Sprint 14). */
+    public static final String INSTALLATION_READ = "installation.read";
+    /** Programar, reprogramar e cancelar instalação (ScheduleInstallation). */
+    public static final String INSTALLATION_SCHEDULE = "installation.schedule";
+    /** Iniciar, registrar o diário, pendências e concluir a execução (RecordInstallationExecution). */
+    public static final String INSTALLATION_RECORD = "installation.record";
+    /** Registrar despesa da instalação (RecognizeInstallationExpense). */
+    public static final String INSTALLATION_EXPENSE = "installation.expense";
+    /** Confirmar o aceite do cliente (ConfirmAcceptance), que inicia a garantia. */
+    public static final String ACCEPTANCE_CONFIRM = "acceptance.confirm";
+    /** Ver chamados de assistência e planos de manutenção preventiva (Sprint 14). */
+    public static final String SERVICE_TICKET_READ = "service_ticket.read";
+    /** Abrir, alterar e cancelar chamado (OpenServiceTicket). */
+    public static final String SERVICE_TICKET_CREATE = "service_ticket.create";
+    /** Registrar atendimento e peças do chamado (RecordServiceExecution). */
+    public static final String SERVICE_ORDER_EXECUTE = "service_order.execute";
+    /** Encerrar chamado com a solução (CloseServiceTicket). */
+    public static final String SERVICE_TICKET_CLOSE = "service_ticket.close";
+    /** Cadastrar, revisar e inativar plano de manutenção preventiva (RevisePreventivePlan). */
+    public static final String PREVENTIVE_PLAN_REVISE = "preventive_plan.revise";
+    /** Gerar os chamados das preventivas que vencem (GeneratePreventiveOrders). */
+    public static final String PREVENTIVE_PLAN_GENERATE = "preventive_plan.generate";
 
     private Permissions() { }
 }

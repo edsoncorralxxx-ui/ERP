@@ -1,4 +1,5 @@
-import type { LeadStage, OpportunityStatus, OrderStatus, ProjectStage, ProposalStatus, TitleStatus } from '../../api/types';
+import type { ExpenseCategory, FailureCode, InstallationStage, InstallationStatus, LeadStage, OpportunityStatus, OrderStatus, ProductionStatus,
+  ProjectStage, ProposalStatus, TicketChannel, TicketPriority, TicketStatus, TicketWarranty, TitleStatus } from '../../api/types';
 
 /** Selos de situação (componente Selo de status): sempre com a palavra, nunca só a cor. */
 const selo = (classe: string, texto: string) => <span className={`rp-badge${classe ? ` rp-badge--${classe}` : ''}`}>{texto}</span>;
@@ -32,3 +33,67 @@ export const seloProspeccao = (s: LeadStage) =>
 
 export const OPORTUNIDADE: Record<OpportunityStatus, string> = { ABERTA: 'Aberta', GANHA: 'Ganha', PERDIDA: 'Perdida' };
 export const seloOportunidade = (s: OpportunityStatus) => selo(s === 'ABERTA' ? 'aberto' : s === 'GANHA' ? 'aprovado' : 'cancelado', OPORTUNIDADE[s]);
+
+// ───────────── Sprint 14: produção, instalação e pós-venda ─────────────
+
+export const SITUACAO_ORDEM: Record<ProductionStatus, string> = {
+  PLANEJADA: 'Planejada', LIBERADA: 'Liberada', EM_PRODUCAO: 'Em produção', SUSPENSA: 'Suspensa', CONCLUIDA: 'Concluída',
+  CANCELADA: 'Cancelada',
+};
+/** Ordem aberta com o término previsto vencido aparece como Atrasada, calculado pela data. */
+export const seloOrdem = (o: { status: ProductionStatus; late: boolean }) =>
+  o.late
+    ? selo('cancelado', 'Atrasada')
+    : selo(o.status === 'PLANEJADA' ? '' : o.status === 'LIBERADA' ? 'aberto' : o.status === 'EM_PRODUCAO' ? 'pendente'
+        : o.status === 'SUSPENSA' ? 'cancelado' : o.status === 'CONCLUIDA' ? 'aprovado' : 'cancelado', SITUACAO_ORDEM[o.status]);
+
+export const SITUACAO_ETAPA = { PENDENTE: 'Pendente', EM_ANDAMENTO: 'Em andamento', CONCLUIDA: 'Concluída' } as const;
+export const seloEtapa = (s: 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA') =>
+  selo(s === 'PENDENTE' ? '' : s === 'EM_ANDAMENTO' ? 'pendente' : 'aprovado', SITUACAO_ETAPA[s]);
+
+export const SITUACAO_INSTALACAO: Record<InstallationStatus, string> = {
+  PROGRAMADA: 'Programada', EM_ANDAMENTO: 'Em instalação', CONCLUIDA: 'Aguardando aceite', ACEITA: 'Aceita', CANCELADA: 'Cancelada',
+};
+export const seloInstalacao = (i: { status: InstallationStatus; late: boolean }) =>
+  i.late
+    ? selo('cancelado', 'Atrasada')
+    : selo(i.status === 'PROGRAMADA' ? 'aberto' : i.status === 'EM_ANDAMENTO' ? 'pendente' : i.status === 'CONCLUIDA' ? 'pendente'
+        : i.status === 'ACEITA' ? 'aprovado' : 'cancelado', SITUACAO_INSTALACAO[i.status]);
+
+export const ETAPA_INSTALACAO: Record<InstallationStage, string> = {
+  MECANICA: 'Mecânica', ELETRICA: 'Elétrica', COMISSIONAMENTO: 'Comissionamento', TREINAMENTO: 'Treinamento', OUTRO: 'Outro',
+};
+
+export const CATEGORIA_DESPESA: Record<ExpenseCategory, string> = {
+  HOSPEDAGEM: 'Hospedagem', ALIMENTACAO: 'Alimentação', COMBUSTIVEL: 'Combustível', PASSAGEM: 'Passagem', PEDAGIO: 'Pedágio',
+  MATERIAL: 'Material', OUTROS: 'Outros',
+};
+
+export const SITUACAO_CHAMADO: Record<TicketStatus, string> = {
+  ABERTO: 'Aberto', EM_ATENDIMENTO: 'Em atendimento', ENCERRADO: 'Encerrado', CANCELADO: 'Cancelado',
+};
+/** Chamado aberto com o prazo de atendimento vencido aparece como Atrasado. */
+export const seloChamado = (t: { status: TicketStatus; late: boolean }) =>
+  t.late
+    ? selo('cancelado', 'Atrasado')
+    : selo(t.status === 'ABERTO' ? 'aberto' : t.status === 'EM_ATENDIMENTO' ? 'pendente' : t.status === 'ENCERRADO' ? 'aprovado' : 'cancelado',
+        SITUACAO_CHAMADO[t.status]);
+
+export const PRIORIDADE: Record<TicketPriority, string> = { BAIXA: 'Baixa', MEDIA: 'Média', ALTA: 'Alta', CRITICA: 'Crítica' };
+export const seloPrioridade = (p: TicketPriority) =>
+  selo(p === 'CRITICA' ? 'cancelado' : p === 'ALTA' ? 'pendente' : p === 'MEDIA' ? 'aberto' : '', PRIORIDADE[p]);
+
+export const GARANTIA: Record<TicketWarranty, string> = {
+  EM_GARANTIA: 'Em garantia', FORA_GARANTIA: 'Fora da garantia', A_AVALIAR: 'A avaliar',
+};
+export const seloGarantia = (g: TicketWarranty) =>
+  selo(g === 'EM_GARANTIA' ? 'aprovado' : g === 'FORA_GARANTIA' ? '' : 'pendente', GARANTIA[g]);
+
+export const CAUSA: Record<FailureCode, string> = {
+  MECANICA: 'Mecânica', ELETRICA: 'Elétrica', AUTOMACAO: 'Automação', OPERACAO: 'Operação', INSTALACAO: 'Instalação',
+  SEM_FALHA: 'Sem falha', OUTRO: 'Outro',
+};
+
+export const CANAL: Record<TicketChannel, string> = {
+  TELEFONE: 'Telefone', EMAIL: 'E-mail', WHATSAPP: 'WhatsApp', VISITA: 'Visita', SISTEMA: 'Sistema', OUTRO: 'Outro',
+};

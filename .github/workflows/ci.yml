@@ -57,6 +57,35 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  instalador:
+    name: Instalador do Mac (.dmg)
+    # Só na branch principal e nas etiquetas: o .dmg leva alguns minutos e precisa de um runner macOS.
+    if: github.ref == 'refs/heads/edsx-renda-main' || startsWith(github.ref, 'refs/tags/')
+    needs: [app]
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: npm ci
+      # Sem assinatura nem notarização da Apple (ADR pendente): o .dmg abre com botão direito → Abrir.
+      - name: Gerar o Renda+ ERP.dmg (arm64 e Intel)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist
+      - name: Instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: renda-erp-dmg
+          path: apps/desktop/release/*.dmg
+          if-no-files-found: error
+
   e2e:
     name: Roteiro de ponta a ponta (Playwright contra o servidor real)
     runs-on: ubuntu-latest

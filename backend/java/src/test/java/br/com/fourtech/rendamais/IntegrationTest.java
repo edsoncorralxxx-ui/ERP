@@ -48,7 +48,7 @@ public abstract class IntegrationTest {
     }
 
     /**
-     * Apaga documentos e vínculos (Sprint 6), recebimentos, estornos, movimentos e contas criadas nos testes (Sprint 5) e pedidos, propostas, projetos,
+     * Apaga produção, instalação e pós-venda (Sprint 14), documentos e vínculos (Sprint 6), recebimentos, estornos, movimentos e contas criadas nos testes (Sprint 5) e pedidos, propostas, projetos,
      * equipamentos e títulos (Sprint 4), que referenciam parceiros e itens.
      */
     protected void limpaDocumentos() {
@@ -91,6 +91,18 @@ public abstract class IntegrationTest {
         // Contas a pagar (Sprint 8): categorias criadas nos testes; as semeadas voltam ao estado original.
         jdbc.sql("delete from financial_category where created_by <> 'sistema'").update();
         jdbc.sql("update financial_category set status = 'ATIVO'").update();
+        // Produção, instalação e pós-venda (Sprint 14): tudo nasce dos equipamentos dos testes.
+        jdbc.sql("delete from service_part").update();
+        jdbc.sql("delete from service_visit").update();
+        jdbc.sql("delete from service_ticket").update();
+        jdbc.sql("delete from preventive_plan").update();
+        jdbc.sql("delete from installation_pending").update();
+        jdbc.sql("delete from installation_expense").update();
+        jdbc.sql("delete from installation_log").update();
+        jdbc.sql("delete from installation").update();
+        jdbc.sql("delete from production_entry").update();
+        jdbc.sql("delete from production_step").update();
+        jdbc.sql("delete from production_order").update();
         // Engenharia (Sprint 10): BOMs dos equipamentos, revisões, cargas do arquivo, modelos e códigos de referência.
         jdbc.sql("delete from equipment_bom_line").update();
         jdbc.sql("delete from equipment_bom").update();

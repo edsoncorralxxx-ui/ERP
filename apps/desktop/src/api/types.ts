@@ -390,6 +390,12 @@ export type Equipment = {
   status: 'ATIVO' | 'CANCELADO';
   acceptedOn: string | null;
   warrantyStart: string | null;
+  /** Data da ordem de produção concluída (Sprint 14). */
+  producedOn: string | null;
+  /** Prazo da garantia em meses, dos termos do aceite. */
+  warrantyMonths: number | null;
+  /** Último dia da garantia; vazio até o aceite. */
+  warrantyEnd: string | null;
   version: string;
   createdAt: string;
   createdBy: string;
@@ -1497,4 +1503,240 @@ export type Employee = {
   phone: string | null;
   status: Situacao;
   version: string;
+};
+
+// ───────────── Sprint 14: produção, instalação e pós-venda ─────────────
+
+export type ProductionStatus = 'PLANEJADA' | 'LIBERADA' | 'EM_PRODUCAO' | 'SUSPENSA' | 'CONCLUIDA' | 'CANCELADA';
+
+/** Ordem de produção de um equipamento (GET /production-orders). */
+export type ProductionOrder = {
+  id: string;
+  code: string;
+  equipmentId: string;
+  equipmentCode: string;
+  model: string;
+  serialNumber: string | null;
+  projectId: string;
+  projectCode: string;
+  customerCode: string;
+  customerName: string;
+  unitName: string;
+  executor: 'PROPRIO' | 'TERCEIRO';
+  supplierId: string | null;
+  supplierName: string | null;
+  responsible: string | null;
+  plannedStart: string;
+  plannedEnd: string;
+  bomLabel: string | null;
+  status: ProductionStatus;
+  releasedOn: string | null;
+  startedOn: string | null;
+  completedOn: string | null;
+  cancelledOn: string | null;
+  statusReason: string | null;
+  notes: string | null;
+  late: boolean;
+  hours: string;
+  stepsDone: number;
+  stepsTotal: number;
+  version: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type ProductionStep = {
+  position: number;
+  name: string;
+  status: 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA';
+  completedOn: string | null;
+  completedBy: string | null;
+  hours: string;
+};
+
+export type ProductionEntry = {
+  id: string;
+  position: number;
+  stepName: string;
+  workDate: string;
+  worker: string;
+  hours: string;
+  losses: string | null;
+  notes: string | null;
+  createdAt: string;
+  createdBy: string;
+};
+
+export type InstallationStatus = 'PROGRAMADA' | 'EM_ANDAMENTO' | 'CONCLUIDA' | 'ACEITA' | 'CANCELADA';
+
+/** Instalação do equipamento na planta do cliente (GET /installations). */
+export type Installation = {
+  id: string;
+  code: string;
+  equipmentId: string;
+  equipmentCode: string;
+  model: string;
+  serialNumber: string | null;
+  projectId: string;
+  projectCode: string;
+  customerCode: string;
+  customerName: string;
+  unitName: string;
+  city: string | null;
+  plannedStart: string;
+  plannedEnd: string;
+  team: string;
+  status: InstallationStatus;
+  startedOn: string | null;
+  completedOn: string | null;
+  acceptedOn: string | null;
+  acceptedBy: string | null;
+  acceptanceEvidence: string | null;
+  warrantyMonths: number | null;
+  warrantyEnd: string | null;
+  statusReason: string | null;
+  notes: string | null;
+  late: boolean;
+  hours: string;
+  expenseCents: string;
+  openPending: number;
+  pendingTotal: number;
+  version: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type InstallationStage = 'MECANICA' | 'ELETRICA' | 'COMISSIONAMENTO' | 'TREINAMENTO' | 'OUTRO';
+
+export type InstallationLog = {
+  id: string;
+  workDate: string;
+  stage: InstallationStage;
+  hours: string;
+  team: string | null;
+  description: string;
+  createdAt: string;
+  createdBy: string;
+};
+
+export type ExpenseCategory = 'HOSPEDAGEM' | 'ALIMENTACAO' | 'COMBUSTIVEL' | 'PASSAGEM' | 'PEDAGIO' | 'MATERIAL' | 'OUTROS';
+
+export type InstallationExpense = {
+  id: string;
+  expenseDate: string;
+  category: ExpenseCategory;
+  description: string;
+  amountCents: string;
+  receipt: string | null;
+  createdAt: string;
+  createdBy: string;
+};
+
+export type InstallationPending = {
+  id: string;
+  description: string;
+  responsible: string | null;
+  dueDate: string | null;
+  resolvedOn: string | null;
+  resolvedBy: string | null;
+  createdAt: string;
+  createdBy: string;
+};
+
+export type TicketStatus = 'ABERTO' | 'EM_ATENDIMENTO' | 'ENCERRADO' | 'CANCELADO';
+export type TicketPriority = 'BAIXA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+export type TicketWarranty = 'EM_GARANTIA' | 'FORA_GARANTIA' | 'A_AVALIAR';
+export type TicketChannel = 'TELEFONE' | 'EMAIL' | 'WHATSAPP' | 'VISITA' | 'SISTEMA' | 'OUTRO';
+export type FailureCode = 'MECANICA' | 'ELETRICA' | 'AUTOMACAO' | 'OPERACAO' | 'INSTALACAO' | 'SEM_FALHA' | 'OUTRO';
+
+/** Chamado de assistência (GET /service-tickets). */
+export type ServiceTicket = {
+  id: string;
+  code: string;
+  equipmentId: string;
+  equipmentCode: string;
+  model: string;
+  serialNumber: string | null;
+  customerId: string;
+  customerCode: string;
+  customerName: string;
+  unitName: string;
+  kind: 'CORRETIVO' | 'PREVENTIVO';
+  channel: TicketChannel;
+  contactName: string | null;
+  symptom: string;
+  priority: TicketPriority;
+  warranty: TicketWarranty;
+  openedOn: string;
+  dueDate: string;
+  responsible: string | null;
+  status: TicketStatus;
+  failureCode: FailureCode | null;
+  solution: string | null;
+  closedOn: string | null;
+  statusReason: string | null;
+  planId: string | null;
+  planCode: string | null;
+  planDue: string | null;
+  late: boolean;
+  hours: string;
+  visits: number;
+  parts: number;
+  version: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type ServiceVisit = {
+  id: string;
+  visitDate: string;
+  technician: string;
+  mode: 'REMOTO' | 'PRESENCIAL';
+  hours: string;
+  description: string;
+  createdAt: string;
+  createdBy: string;
+};
+
+export type ServicePart = {
+  id: string;
+  itemId: string | null;
+  itemCode: string | null;
+  description: string;
+  quantity: string;
+  underWarranty: boolean;
+  createdAt: string;
+  createdBy: string;
+};
+
+/** Plano de manutenção preventiva do equipamento (GET /preventive-plans). */
+export type PreventivePlan = {
+  id: string;
+  code: string;
+  equipmentId: string;
+  equipmentCode: string;
+  model: string;
+  serialNumber: string | null;
+  customerCode: string;
+  customerName: string;
+  unitName: string;
+  description: string;
+  intervalDays: number;
+  nextDue: string;
+  lastDone: string | null;
+  revision: number;
+  status: Situacao;
+  openTicketCode: string | null;
+  overdue: boolean;
+  version: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string | null;
+  updatedBy: string | null;
 };

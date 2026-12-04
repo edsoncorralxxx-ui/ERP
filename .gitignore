@@ -4,6 +4,8 @@ __pycache__/
 node_modules/
 apps/desktop/dist/
 apps/desktop/dist-electron/
+# Instalador do Mac (electron-builder, Sprint 14)
+apps/desktop/release/
 backend/java/target/
 *.log
 

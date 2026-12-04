@@ -37,6 +37,10 @@ export const SEQUENCIA_PADRAO: Partial<Record<WindowKind, (recordKey: string) =>
   receivable: () => ids('/api/v1/receivables?status=TODOS'),
   payable: () => ids('/api/v1/payables?status=TODOS'),
   document: () => ids('/api/v1/documents?status=TODOS'),
+  'production-order': () => ids('/api/v1/production-orders?status=TODAS'),
+  installation: () => ids('/api/v1/installations?status=TODAS'),
+  'service-ticket': () => ids('/api/v1/service-tickets?status=TODOS'),
+  'preventive-plan': () => ids('/api/v1/preventive-plans?includeInactive=true'),
   'tax-period': async (competencia) => mesesDoAno(competencia),
 };
 

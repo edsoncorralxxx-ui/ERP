@@ -122,21 +122,21 @@
       "nome": "Produção",
       "icone": "producao",
       "itens": [
-        {"rotulo": "Ordens de Produção", "tela": "producao", "fase": "B09"},
+        {"rotulo": "Ordens de Produção", "tela": "producao", "janela": "production-orders", "fase": "Sprint 14"},
         {"rotulo": "Planejamento", "fase": "B09"},
-        {"rotulo": "Fila de Produção", "fase": "B09"},
+        {"rotulo": "Fila de Produção", "janela": "production-orders", "fase": "Sprint 14"},
         {"rotulo": "Necessidade de Materiais", "fase": "B09"},
         {"rotulo": "Separação de Materiais", "fase": "B09"},
         {"rotulo": "Reservas de Materiais", "fase": "B09"},
         {"rotulo": "Consumo de Materiais", "fase": "B09"},
-        {"rotulo": "Apontamentos", "fase": "B09"},
-        {"rotulo": "Etapas de Fabricação", "fase": "B09"},
+        {"rotulo": "Apontamentos", "janela": "production-orders", "fase": "Sprint 14"},
+        {"rotulo": "Etapas de Fabricação", "janela": "production-orders", "fase": "Sprint 14"},
         {"rotulo": "Montagem Mecânica", "fase": "B09"},
         {"rotulo": "Montagem Elétrica", "fase": "B09"},
         {"rotulo": "Automação", "fase": "B09"},
         {"rotulo": "Testes", "fase": "B09"},
         {"rotulo": "Inspeção Final", "fase": "B09"},
-        {"rotulo": "Produtos Finalizados", "fase": "B09"},
+        {"rotulo": "Produtos Finalizados", "janela": "production-orders/concluidas", "fase": "Sprint 14"},
         {"rotulo": "Custos de Produção", "fase": "B09"}
       ]
     },
@@ -163,14 +163,14 @@
       "nome": "Instalações",
       "icone": "instalacoes",
       "itens": [
-        {"rotulo": "Instalações Programadas", "tela": "instalacao", "fase": "B09"},
-        {"rotulo": "Em Instalação", "fase": "B09"},
+        {"rotulo": "Instalações Programadas", "tela": "instalacao", "janela": "installations", "fase": "Sprint 14"},
+        {"rotulo": "Em Instalação", "janela": "installations/andamento", "fase": "Sprint 14"},
         {"rotulo": "Equipe de Instalação", "fase": "B09"},
         {"rotulo": "Checklist", "fase": "B09"},
-        {"rotulo": "Despesas de Viagem", "fase": "B09"},
+        {"rotulo": "Despesas de Viagem", "janela": "installations", "fase": "Sprint 14"},
         {"rotulo": "Comissionamento", "fase": "B09"},
-        {"rotulo": "Aceite do Cliente", "fase": "B09"},
-        {"rotulo": "Instalações Concluídas", "fase": "B09"}
+        {"rotulo": "Aceite do Cliente", "janela": "installations/aceite", "fase": "Sprint 14"},
+        {"rotulo": "Instalações Concluídas", "janela": "installations/aceitas", "fase": "Sprint 14"}
       ]
     },
     {
@@ -183,7 +183,7 @@
         {"rotulo": "Localização", "fase": "B05"},
         {"rotulo": "Histórico", "fase": "B05"},
         {"rotulo": "Componentes Instalados", "fase": "B05"},
-        {"rotulo": "Garantias", "fase": "B05"},
+        {"rotulo": "Garantias", "janela": "equipments", "fase": "Sprint 14"},
         {"rotulo": "Documentos", "fase": "B05"}
       ]
     },
@@ -219,26 +219,26 @@
       "nome": "Manutenção",
       "icone": "manutencao",
       "itens": [
-        {"rotulo": "Ordens de Serviço", "fase": "B11"},
-        {"rotulo": "Manutenções Preventivas", "tela": "preventiva", "fase": "B11"},
-        {"rotulo": "Manutenções Corretivas", "fase": "B11"},
+        {"rotulo": "Ordens de Serviço", "janela": "service-tickets", "fase": "Sprint 14"},
+        {"rotulo": "Manutenções Preventivas", "tela": "preventiva", "janela": "preventive-plans", "fase": "Sprint 14"},
+        {"rotulo": "Manutenções Corretivas", "janela": "service-tickets/corretivos", "fase": "Sprint 14"},
         {"rotulo": "Plano de Manutenção", "fase": "B11"},
         {"rotulo": "Equipamentos", "fase": "B11"},
-        {"rotulo": "Peças Utilizadas", "fase": "B11"},
-        {"rotulo": "Histórico de Manutenção", "fase": "B11"}
+        {"rotulo": "Peças Utilizadas", "janela": "service-tickets", "fase": "Sprint 14"},
+        {"rotulo": "Histórico de Manutenção", "janela": "service-tickets/todos", "fase": "Sprint 14"}
       ]
     },
     {
       "nome": "Pós-venda",
       "icone": "posvenda",
       "itens": [
-        {"rotulo": "Chamados", "fase": "B11"},
+        {"rotulo": "Chamados", "janela": "service-tickets", "fase": "Sprint 14"},
         {"rotulo": "Tickets", "fase": "B11"},
-        {"rotulo": "Assistência Técnica", "tela": "assistencia", "fase": "B11"},
+        {"rotulo": "Assistência Técnica", "tela": "assistencia", "janela": "service-tickets", "fase": "Sprint 14"},
         {"rotulo": "Garantias", "fase": "B11"},
-        {"rotulo": "Visitas Técnicas", "fase": "B11"},
+        {"rotulo": "Visitas Técnicas", "janela": "service-tickets", "fase": "Sprint 14"},
         {"rotulo": "Histórico do Cliente", "fase": "B11"},
-        {"rotulo": "SLA", "fase": "B11"},
+        {"rotulo": "SLA", "janela": "service-tickets/atrasados", "fase": "Sprint 14"},
         {"rotulo": "Pendências", "fase": "B11"},
         {"rotulo": "Base de Conhecimento", "fase": "B11"},
         {"rotulo": "Satisfação do Cliente", "fase": "B11"}

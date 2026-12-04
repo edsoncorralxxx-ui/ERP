@@ -13,6 +13,14 @@ import { CadastroTabelaWindow, TABELAS } from './screens/CadastroTabelaWindow';
 import { PartnerWindow, tituloParceiro } from './screens/PartnerWindow';
 import { ChangePasswordWindow } from './screens/ChangePasswordWindow';
 import { CockpitWindow } from './screens/CockpitWindow';
+import { ProductionOrdersWindow } from './screens/ProductionOrdersWindow';
+import { ProductionOrderWindow } from './screens/ProductionOrderWindow';
+import { InstallationsWindow } from './screens/InstallationsWindow';
+import { InstallationWindow } from './screens/InstallationWindow';
+import { ServiceTicketsWindow } from './screens/ServiceTicketsWindow';
+import { ServiceTicketWindow } from './screens/ServiceTicketWindow';
+import { PreventivePlansWindow } from './screens/PreventivePlansWindow';
+import { PreventivePlanWindow } from './screens/PreventivePlanWindow';
 import { CompanyProfileWindow } from './screens/CompanyProfileWindow';
 import { CustomerWindow } from './screens/CustomerWindow';
 import { CustomersWindow } from './screens/CustomersWindow';
@@ -129,6 +137,14 @@ const KINDS: Record<WindowKind, { title: string; size: { w: number; h: number } 
   'crm-dashboard': { title: 'Painel comercial', size: { w: 1160, h: 720 } },
   kanban: { title: 'Kanban de vendas', size: { w: 1160, h: 720 } },
   'cockpit-dados': { title: 'Dados do indicador', size: { w: 1130, h: 670 } },
+  'production-orders': { title: 'Ordens de produção', size: { w: 1180, h: 660 } },
+  'production-order': { title: 'Ordem de produção', size: { w: 1120, h: 700 } },
+  installations: { title: 'Instalações', size: { w: 1180, h: 660 } },
+  installation: { title: 'Instalação e entrega', size: { w: 1140, h: 720 } },
+  'service-tickets': { title: 'Chamados de assistência', size: { w: 1180, h: 660 } },
+  'service-ticket': { title: 'Chamado de assistência', size: { w: 1120, h: 700 } },
+  'preventive-plans': { title: 'Manutenções preventivas', size: { w: 1180, h: 640 } },
+  'preventive-plan': { title: 'Plano de manutenção preventiva', size: { w: 920, h: 600 } },
 };
 
 /** Título de abertura: as janelas genéricas (lista e tabela de cadastro, parceiro) dependem do registro. */
@@ -565,6 +581,22 @@ function Shell({ user, onLock, onSignOut }: { user: SessionUser; onLock: () => v
                         <CalendarsWindow />
                       ) : w.kind === 'locations' ? (
                         <LocationsWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'production-orders' ? (
+                        <ProductionOrdersWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'production-order' ? (
+                        <ProductionOrderWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'installations' ? (
+                        <InstallationsWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'installation' ? (
+                        <InstallationWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'service-tickets' ? (
+                        <ServiceTicketsWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'service-ticket' ? (
+                        <ServiceTicketWindow recordKey={w.recordKey} />
+                      ) : w.kind === 'preventive-plans' ? (
+                        <PreventivePlansWindow />
+                      ) : w.kind === 'preventive-plan' ? (
+                        <PreventivePlanWindow recordKey={w.recordKey} />
                       ) : w.kind === 'partner' ? (
                         <PartnerWindow recordKey={w.recordKey} />
                       ) : (

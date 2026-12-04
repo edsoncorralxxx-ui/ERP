@@ -57,6 +57,9 @@ servers:
   - url: http://localhost:8080
 security:
   - sessao: []
+# Regra das respostas com ETag (Sprint 10, escrita na Sprint 14): toda rota que devolve um registro com ETag e cujo
+# estado muda por comandos sai com `Cache-Control: no-store`. Sem isso o navegador reaproveita a resposta anterior e a
+# tela mostra o estado antigo depois de gravar (defeito achado nas telas de produção, instalação e pós-venda).
 tags:
   - name: Plataforma
   - name: Sessão
@@ -90,6 +93,9 @@ tags:
   - name: Tabelas auxiliares
   - name: Anexos
   - name: Cockpit
+  - name: Produção
+  - name: Instalações
+  - name: Pós-venda
 
 paths:
   /api/v1/status:
@@ -3015,6 +3021,673 @@ paths:
         '409': { $ref: '#/components/responses/Erro' }
         '422': { $ref: '#/components/responses/Erro' }
 
+  /api/v1/production-orders:
+    get:
+      tags: [Produção]
+      summary: Ordens de produção (production_order.read)
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string }, description: 'Ordem, equipamento, série, modelo, projeto ou cliente' }
+        - { name: status, in: query, required: false, schema: { type: string, default: ABERTAS }, description: 'ABERTAS, TODAS ou a situação da ordem' }
+        - { name: projectId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: equipmentId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Ordens, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ProductionOrder' } } } } }
+        '422': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Produção]
+      summary: Abre a ordem do equipamento — CreateProductionOrder (production_order.create); uma viva por equipamento (409)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrderRequest' } } }
+      responses:
+        '201': { description: Ordem aberta, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/generation:
+    post:
+      tags: [Produção]
+      summary: Gera as ordens dos equipamentos do projeto sem ordem viva (production_order.create)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrderRequest' } } }
+      responses:
+        '200':
+          description: 'Ordens criadas e os equipamentos pulados, com o motivo'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: array, items: { $ref: '#/components/schemas/ProductionOrder' } }
+                  skipped: { type: array, items: { type: string } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Produção]
+      summary: Ficha da ordem de produção (production_order.read)
+      responses:
+        '200': { description: Ordem, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    put:
+      tags: [Produção]
+      summary: Altera datas, executor, responsável e observações (production_order.create)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrderRequest' } } }
+      responses:
+        '200': { description: Nova versão, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/release:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Produção]
+      summary: Libera para a fábrica — ReleaseProductionOrder (production_order.release); exige a BOM aplicada (422 PRODUCTION_BOM_MISSING)
+      responses:
+        '200': { description: Ordem liberada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/steps:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Produção]
+      summary: Etapas de fabricação da ordem (production_order.read)
+      responses:
+        '200': { description: Etapas, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ProductionStep' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/steps/{position}/completion:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: position, in: path, required: true, schema: { type: integer }, description: 'Número da etapa' }
+      - { $ref: '#/components/parameters/IfMatch' }
+    post:
+      tags: [Produção]
+      summary: Conclui a etapa (production_entry.post)
+      responses:
+        '200': { description: Ordem com a etapa concluída, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/entries:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Produção]
+      summary: Apontamentos da ordem (production_order.read)
+      responses:
+        '200': { description: Apontamentos, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ProductionEntry' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Produção]
+      summary: Aponta horas numa etapa — ReportProduction (production_entry.post)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                position: { type: integer }
+                workDate: { type: string, format: date }
+                worker: { type: string }
+                hours: { $ref: '#/components/schemas/Decimal' }
+                losses: { type: [string, 'null'] }
+                notes: { type: [string, 'null'] }
+      responses:
+        '201': { description: Apontamento gravado, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionEntry' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/completion:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Produção]
+      summary: Conclui a ordem — CompleteProductionOrder (production_order.complete); exige todas as etapas (422 PRODUCTION_STEPS_PENDING)
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { completedOn: { type: [string, 'null'], format: date, description: 'Padrão: hoje' } } } } }
+      responses:
+        '200': { description: Ordem concluída, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/suspension:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Produção]
+      summary: Suspende a ordem com motivo (production_order.create)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MotivoRequest' } } }
+      responses:
+        '200': { description: Ordem suspensa, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/resumption:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Produção]
+      summary: Retoma a ordem suspensa (production_order.create)
+      responses:
+        '200': { description: Ordem retomada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/cancellation:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Produção]
+      summary: Cancela a ordem com motivo, enquanto não concluída (production_order.create)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MotivoRequest' } } }
+      responses:
+        '200': { description: Ordem cancelada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ProductionOrder' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/production-orders/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Produção]
+      summary: Histórico da ordem (production_order.read)
+      responses:
+        '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+
+  /api/v1/installations:
+    get:
+      tags: [Instalações]
+      summary: Instalações (installation.read)
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string }, description: 'Instalação, equipamento, série, equipe, projeto ou cliente' }
+        - { name: status, in: query, required: false, schema: { type: string, default: ABERTAS }, description: 'ABERTAS, TODAS ou a situação' }
+        - { name: projectId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: equipmentId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Instalações, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Installation' } } } } }
+        '422': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Instalações]
+      summary: Programa a instalação — ScheduleInstallation (installation.schedule); uma viva por equipamento (409)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InstallationRequest' } } }
+      responses:
+        '201': { description: Instalação programada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/Installation' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Instalações]
+      summary: Ficha da instalação (installation.read)
+      responses:
+        '200': { description: Instalação, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/Installation' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    put:
+      tags: [Instalações]
+      summary: Reprograma datas, equipe e observações (installation.schedule)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InstallationRequest' } } }
+      responses:
+        '200': { description: Nova versão, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/Installation' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/start:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Instalações]
+      summary: Inicia a execução na planta (installation.record)
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { date: { type: [string, 'null'], format: date, description: 'Padrão: hoje' } } } } }
+      responses:
+        '200': { description: Instalação em andamento, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/Installation' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/logs:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Instalações]
+      summary: Diário de execução (installation.read)
+      responses:
+        '200': { description: Diário, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/InstallationLog' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Instalações]
+      summary: Registra um dia de diário — RecordInstallationExecution (installation.record)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                workDate: { type: string, format: date }
+                stage: { type: string, enum: [MECANICA, ELETRICA, COMISSIONAMENTO, TREINAMENTO, OUTRO] }
+                hours: { $ref: '#/components/schemas/Decimal' }
+                team: { type: [string, 'null'] }
+                description: { type: string }
+      responses:
+        '201': { description: Dia registrado, content: { application/json: { schema: { $ref: '#/components/schemas/InstallationLog' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/expenses:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Instalações]
+      summary: Despesas da instalação (installation.read)
+      responses:
+        '200': { description: Despesas, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/InstallationExpense' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Instalações]
+      summary: Registra despesa de campo — RecognizeInstallationExpense (installation.expense)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expenseDate: { type: string, format: date }
+                category: { type: string, enum: [HOSPEDAGEM, ALIMENTACAO, COMBUSTIVEL, PASSAGEM, PEDAGIO, MATERIAL, OUTROS] }
+                description: { type: string }
+                amountCents: { type: string, description: 'Em centavos' }
+                receipt: { type: [string, 'null'], description: 'Comprovante (número da nota, recibo)' }
+      responses:
+        '201': { description: Despesa registrada, content: { application/json: { schema: { $ref: '#/components/schemas/InstallationExpense' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/pendings:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Instalações]
+      summary: Pendências da instalação (installation.read)
+      responses:
+        '200': { description: Pendências, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/InstallationPending' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Instalações]
+      summary: Abre pendência (installation.record); o aceite exige todas resolvidas
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description: { type: string }
+                responsible: { type: [string, 'null'] }
+                dueDate: { type: [string, 'null'], format: date }
+      responses:
+        '201': { description: Pendência aberta, content: { application/json: { schema: { $ref: '#/components/schemas/InstallationPending' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/pendings/{pendingId}/resolution:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: pendingId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Instalações]
+      summary: Resolve a pendência (installation.record)
+      responses:
+        '200': { description: Pendência resolvida, content: { application/json: { schema: { $ref: '#/components/schemas/InstallationPending' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/completion:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Instalações]
+      summary: Conclui a execução, aguardando o aceite (installation.record)
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { date: { type: [string, 'null'], format: date, description: 'Padrão: hoje' } } } } }
+      responses:
+        '200': { description: Instalação concluída, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/Installation' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/acceptance:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Instalações]
+      summary: >-
+        Confirma o aceite do cliente — ConfirmAcceptance (acceptance.confirm). Inicia a garantia do equipamento (PD-015).
+        Recusa com pendência aberta (422 ACCEPTANCE_PENDING_ITEMS) ou sem a produção concluída (422 ACCEPTANCE_PRODUCTION_PENDING)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                acceptedOn: { type: string, format: date, description: 'Data real; não futura nem antes do início' }
+                acceptedBy: { type: string, description: 'Quem aceitou pelo cliente' }
+                acceptanceEvidence: { type: string, description: 'Termo assinado, relatório de comissionamento' }
+                warrantyMonths: { type: [integer, 'null'], description: 'Padrão: 12 meses' }
+      responses:
+        '200': { description: Instalação aceita, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/Installation' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/cancellation:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Instalações]
+      summary: Cancela a instalação programada ou em andamento, com motivo (installation.schedule)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MotivoRequest' } } }
+      responses:
+        '200': { description: Instalação cancelada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/Installation' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/installations/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Instalações]
+      summary: Histórico da instalação (installation.read)
+      responses:
+        '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+
+  /api/v1/service-tickets:
+    get:
+      tags: [Pós-venda]
+      summary: Chamados de assistência (service_ticket.read)
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string }, description: 'Chamado, equipamento, série, sintoma ou cliente' }
+        - { name: status, in: query, required: false, schema: { type: string, default: ABERTOS }, description: 'ABERTOS, TODOS ou a situação' }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [CORRETIVO, PREVENTIVO] } }
+        - { name: equipmentId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: customerId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Chamados, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ServiceTicket' } } } } }
+        '422': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Pós-venda]
+      summary: Abre o chamado — OpenServiceTicket (service_ticket.create); a garantia vem do aceite do equipamento
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTicketRequest' } } }
+      responses:
+        '201': { description: Chamado aberto, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTicket' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/service-tickets/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Pós-venda]
+      summary: Ficha do chamado (service_ticket.read)
+      responses:
+        '200': { description: Chamado, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTicket' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    put:
+      tags: [Pós-venda]
+      summary: Altera canal, contato, sintoma, prioridade e responsável (service_ticket.create)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTicketRequest' } } }
+      responses:
+        '200': { description: Nova versão, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTicket' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/service-tickets/{id}/visits:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Pós-venda]
+      summary: Atendimentos do chamado (service_ticket.read)
+      responses:
+        '200': { description: Atendimentos, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ServiceVisit' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Pós-venda]
+      summary: Registra o atendimento — RecordServiceExecution (service_order.execute)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                visitDate: { type: string, format: date }
+                technician: { type: string }
+                mode: { type: string, enum: [REMOTO, PRESENCIAL] }
+                hours: { $ref: '#/components/schemas/Decimal' }
+                description: { type: string, description: 'Diagnóstico e o que foi feito' }
+      responses:
+        '201': { description: Atendimento registrado, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceVisit' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/service-tickets/{id}/parts:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Pós-venda]
+      summary: Peças usadas no chamado (service_ticket.read)
+      responses:
+        '200': { description: Peças, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ServicePart' } } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    post:
+      tags: [Pós-venda]
+      summary: Registra peça usada (service_order.execute); em garantia quando o chamado foi aberto em garantia
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                itemId: { type: [string, 'null'], format: uuid, description: 'Item do cadastro; sem ele, descreva a peça' }
+                description: { type: [string, 'null'] }
+                quantity: { $ref: '#/components/schemas/Decimal' }
+      responses:
+        '201': { description: Peça registrada, content: { application/json: { schema: { $ref: '#/components/schemas/ServicePart' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/service-tickets/{id}/closure:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Pós-venda]
+      summary: Encerra o chamado — CloseServiceTicket (service_ticket.close); exige um atendimento (422 SERVICE_TICKET_NO_VISIT)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                failureCode: { type: string, enum: [MECANICA, ELETRICA, AUTOMACAO, OPERACAO, INSTALACAO, SEM_FALHA, OUTRO] }
+                solution: { type: string }
+                closedOn: { type: [string, 'null'], format: date, description: 'Padrão: hoje' }
+      responses:
+        '200': { description: Chamado encerrado, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTicket' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/service-tickets/{id}/cancellation:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Pós-venda]
+      summary: Cancela o chamado aberto, com motivo (service_ticket.create)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MotivoRequest' } } }
+      responses:
+        '200': { description: Chamado cancelado, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTicket' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/service-tickets/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Pós-venda]
+      summary: Histórico do chamado (service_ticket.read)
+      responses:
+        '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+
+  /api/v1/preventive-plans:
+    get:
+      tags: [Pós-venda]
+      summary: Planos de manutenção preventiva (service_ticket.read)
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string } }
+        - { name: includeInactive, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: equipmentId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Planos, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PreventivePlan' } } } } }
+    post:
+      tags: [Pós-venda]
+      summary: Cadastra o plano do equipamento (preventive_plan.revise)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PreventivePlanRequest' } } }
+      responses:
+        '201': { description: Plano cadastrado, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/PreventivePlan' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/preventive-plans/generation:
+    post:
+      tags: [Pós-venda]
+      summary: >-
+        Gera os chamados das preventivas que vencem em até 30 dias — GeneratePreventiveOrders (preventive_plan.generate).
+        A chave (plano, revisão, data) impede duplicar: gerar de novo não cria chamados
+      responses:
+        '200':
+          description: 'Chamados criados e quantos planos já tinham chamado aberto'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: array, items: { $ref: '#/components/schemas/ServiceTicket' } }
+                  alreadyOpen: { type: integer }
+
+  /api/v1/preventive-plans/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Pós-venda]
+      summary: Ficha do plano (service_ticket.read)
+      responses:
+        '200': { description: Plano, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/PreventivePlan' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+    put:
+      tags: [Pós-venda]
+      summary: Nova revisão do plano — RevisePreventivePlan (preventive_plan.revise)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PreventivePlanRequest' } } }
+      responses:
+        '200': { description: Nova revisão, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/PreventivePlan' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/preventive-plans/{id}/deactivate:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Pós-venda]
+      summary: Inativa o plano (preventive_plan.revise); sai da geração
+      responses:
+        '200': { description: Plano inativo, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/PreventivePlan' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/preventive-plans/{id}/reactivate:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' }]
+    post:
+      tags: [Pós-venda]
+      summary: Reativa o plano (preventive_plan.revise)
+      responses:
+        '200': { description: Plano ativo, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/PreventivePlan' } } } }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/preventive-plans/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Pós-venda]
+      summary: Histórico do plano (service_ticket.read)
+      responses:
+        '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+
 components:
   securitySchemes:
     sessao:
@@ -3779,6 +4452,9 @@ components:
         status: { type: string, enum: [ATIVO, CANCELADO] }
         acceptedOn: { type: [string, 'null'], format: date, description: 'Do aceite registrado (PD-015); vazio até a instalação' }
         warrantyStart: { type: [string, 'null'], format: date }
+        producedOn: { type: [string, 'null'], format: date, description: 'Da ordem de produção concluída (Sprint 14)' }
+        warrantyMonths: { type: [integer, 'null'], description: 'Prazo da garantia, dos termos do aceite' }
+        warrantyEnd: { type: [string, 'null'], format: date, description: 'Último dia da garantia; vazio até o aceite' }
         version: { type: string }
         createdAt: { type: string, format: date-time }
         createdBy: { type: string }
@@ -4837,6 +5513,273 @@ components:
               status: { type: string, enum: [ACTIVE, REMOVED] }
               state: { type: string, enum: [MODEL, CHANGED, ADDED, REMOVED] }
               adjustmentReason: { type: [string, 'null'] }
+    MotivoRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 500, description: 'Motivo, obrigatório e guardado no histórico' }
+    ImportRequest:
+      type: object
+      required: [fileName, content]
+      properties:
+        fileName: { type: string, description: 'Nome do arquivo enviado' }
+        content: { type: string, description: 'Conteúdo do arquivo JSON' }
+    ProductionOrder:
+      type: object
+      description: 'Ordem de produção de um equipamento (Sprint 14). `late` é calculado pela data, nunca gravado.'
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: OF-000001 }
+        equipmentId: { type: string, format: uuid }
+        equipmentCode: { type: string, example: EQ00001 }
+        model: { type: string }
+        serialNumber: { type: [string, 'null'] }
+        projectId: { type: string, format: uuid }
+        projectCode: { type: string }
+        customerCode: { type: string }
+        customerName: { type: string }
+        unitName: { type: string }
+        executor: { type: string, enum: [PROPRIO, TERCEIRO] }
+        supplierId: { type: [string, 'null'], format: uuid }
+        supplierName: { type: [string, 'null'] }
+        responsible: { type: [string, 'null'] }
+        plannedStart: { type: string, format: date }
+        plannedEnd: { type: string, format: date }
+        bomLabel: { type: [string, 'null'], description: 'BOM aplicada na liberação, ex.: "BOM00001 — Balança (rev. 0)"' }
+        status: { type: string, enum: [PLANEJADA, LIBERADA, EM_PRODUCAO, SUSPENSA, CONCLUIDA, CANCELADA] }
+        releasedOn: { type: [string, 'null'], format: date }
+        startedOn: { type: [string, 'null'], format: date }
+        completedOn: { type: [string, 'null'], format: date }
+        cancelledOn: { type: [string, 'null'], format: date }
+        statusReason: { type: [string, 'null'], description: 'Motivo da suspensão ou do cancelamento' }
+        notes: { type: [string, 'null'] }
+        late: { type: boolean, description: 'Aberta com o término previsto antes de hoje' }
+        hours: { $ref: '#/components/schemas/Decimal' }
+        stepsDone: { type: integer }
+        stepsTotal: { type: integer }
+        version: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+    ProductionOrderRequest:
+      type: object
+      properties:
+        equipmentId: { type: [string, 'null'], format: uuid, description: 'Na abertura de uma ordem' }
+        projectId: { type: [string, 'null'], format: uuid, description: 'Na geração das ordens do projeto' }
+        executor: { type: string, enum: [PROPRIO, TERCEIRO] }
+        supplierId: { type: [string, 'null'], format: uuid, description: 'Obrigatório com executor TERCEIRO' }
+        responsible: { type: [string, 'null'] }
+        plannedStart: { type: string, format: date }
+        plannedEnd: { type: string, format: date }
+        notes: { type: [string, 'null'] }
+    ProductionStep:
+      type: object
+      properties:
+        position: { type: integer }
+        name: { type: string, example: Montagem mecânica }
+        status: { type: string, enum: [PENDENTE, EM_ANDAMENTO, CONCLUIDA] }
+        completedOn: { type: [string, 'null'], format: date }
+        completedBy: { type: [string, 'null'] }
+        hours: { $ref: '#/components/schemas/Decimal' }
+    ProductionEntry:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        stepName: { type: string }
+        workDate: { type: string, format: date }
+        worker: { type: string }
+        hours: { $ref: '#/components/schemas/Decimal' }
+        losses: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+    Installation:
+      type: object
+      description: 'Instalação do equipamento na planta do cliente (Sprint 14). O aceite inicia a garantia (PD-015).'
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: IN-000001 }
+        equipmentId: { type: string, format: uuid }
+        equipmentCode: { type: string }
+        model: { type: string }
+        serialNumber: { type: [string, 'null'] }
+        projectId: { type: string, format: uuid }
+        projectCode: { type: string }
+        customerCode: { type: string }
+        customerName: { type: string }
+        unitName: { type: string }
+        city: { type: [string, 'null'], description: 'Cidade / UF da unidade' }
+        plannedStart: { type: string, format: date }
+        plannedEnd: { type: string, format: date }
+        team: { type: string, description: 'Pessoas ou prestador' }
+        status: { type: string, enum: [PROGRAMADA, EM_ANDAMENTO, CONCLUIDA, ACEITA, CANCELADA] }
+        startedOn: { type: [string, 'null'], format: date }
+        completedOn: { type: [string, 'null'], format: date }
+        acceptedOn: { type: [string, 'null'], format: date }
+        acceptedBy: { type: [string, 'null'] }
+        acceptanceEvidence: { type: [string, 'null'] }
+        warrantyMonths: { type: [integer, 'null'] }
+        warrantyEnd: { type: [string, 'null'], format: date }
+        statusReason: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        late: { type: boolean }
+        hours: { $ref: '#/components/schemas/Decimal' }
+        expenseCents: { type: string }
+        openPending: { type: integer }
+        pendingTotal: { type: integer }
+        version: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+    InstallationRequest:
+      type: object
+      properties:
+        equipmentId: { type: [string, 'null'], format: uuid, description: 'Na programação' }
+        plannedStart: { type: string, format: date }
+        plannedEnd: { type: string, format: date }
+        team: { type: string }
+        notes: { type: [string, 'null'] }
+    InstallationLog:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        workDate: { type: string, format: date }
+        stage: { type: string, enum: [MECANICA, ELETRICA, COMISSIONAMENTO, TREINAMENTO, OUTRO] }
+        hours: { $ref: '#/components/schemas/Decimal' }
+        team: { type: [string, 'null'] }
+        description: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+    InstallationExpense:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        expenseDate: { type: string, format: date }
+        category: { type: string, enum: [HOSPEDAGEM, ALIMENTACAO, COMBUSTIVEL, PASSAGEM, PEDAGIO, MATERIAL, OUTROS] }
+        description: { type: string }
+        amountCents: { type: string }
+        receipt: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+    InstallationPending:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        description: { type: string }
+        responsible: { type: [string, 'null'] }
+        dueDate: { type: [string, 'null'], format: date }
+        resolvedOn: { type: [string, 'null'], format: date }
+        resolvedBy: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+    ServiceTicket:
+      type: object
+      description: 'Chamado de assistência (Sprint 14). `warranty` vem do aceite registrado do equipamento; `late` é calculado pela data.'
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: CH-000001 }
+        equipmentId: { type: string, format: uuid }
+        equipmentCode: { type: string }
+        model: { type: string }
+        serialNumber: { type: [string, 'null'] }
+        customerId: { type: string, format: uuid }
+        customerCode: { type: string }
+        customerName: { type: string }
+        unitName: { type: string }
+        kind: { type: string, enum: [CORRETIVO, PREVENTIVO] }
+        channel: { type: string, enum: [TELEFONE, EMAIL, WHATSAPP, VISITA, SISTEMA, OUTRO] }
+        contactName: { type: [string, 'null'] }
+        symptom: { type: string }
+        priority: { type: string, enum: [BAIXA, MEDIA, ALTA, CRITICA] }
+        warranty: { type: string, enum: [EM_GARANTIA, FORA_GARANTIA, A_AVALIAR] }
+        openedOn: { type: string, format: date }
+        dueDate: { type: string, format: date, description: 'Prazo de atendimento: 10, 5, 2 ou 1 dia pela prioridade' }
+        responsible: { type: [string, 'null'] }
+        status: { type: string, enum: [ABERTO, EM_ATENDIMENTO, ENCERRADO, CANCELADO] }
+        failureCode: { type: [string, 'null'], enum: [MECANICA, ELETRICA, AUTOMACAO, OPERACAO, INSTALACAO, SEM_FALHA, OUTRO, null] }
+        solution: { type: [string, 'null'] }
+        closedOn: { type: [string, 'null'], format: date }
+        statusReason: { type: [string, 'null'] }
+        planId: { type: [string, 'null'], format: uuid, description: 'Plano de preventiva que gerou o chamado' }
+        planCode: { type: [string, 'null'] }
+        planDue: { type: [string, 'null'], format: date }
+        late: { type: boolean }
+        hours: { $ref: '#/components/schemas/Decimal' }
+        visits: { type: integer }
+        parts: { type: integer }
+        version: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+    ServiceTicketRequest:
+      type: object
+      properties:
+        equipmentId: { type: [string, 'null'], format: uuid, description: 'Na abertura' }
+        kind: { type: [string, 'null'], enum: [CORRETIVO, PREVENTIVO, null], description: 'Padrão: CORRETIVO' }
+        channel: { type: string, enum: [TELEFONE, EMAIL, WHATSAPP, VISITA, SISTEMA, OUTRO] }
+        contactName: { type: [string, 'null'] }
+        symptom: { type: string }
+        priority: { type: string, enum: [BAIXA, MEDIA, ALTA, CRITICA] }
+        responsible: { type: [string, 'null'] }
+        openedOn: { type: [string, 'null'], format: date, description: 'Padrão: hoje; não futura' }
+    ServiceVisit:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        visitDate: { type: string, format: date }
+        technician: { type: string }
+        mode: { type: string, enum: [REMOTO, PRESENCIAL] }
+        hours: { $ref: '#/components/schemas/Decimal' }
+        description: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+    ServicePart:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        itemId: { type: [string, 'null'], format: uuid }
+        itemCode: { type: [string, 'null'] }
+        description: { type: string }
+        quantity: { $ref: '#/components/schemas/Decimal' }
+        underWarranty: { type: boolean, description: 'Chamado aberto em garantia: a peça é custo da empresa' }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+    PreventivePlan:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: PM-00001 }
+        equipmentId: { type: string, format: uuid }
+        equipmentCode: { type: string }
+        model: { type: string }
+        serialNumber: { type: [string, 'null'] }
+        customerCode: { type: string }
+        customerName: { type: string }
+        unitName: { type: string }
+        description: { type: string }
+        intervalDays: { type: integer }
+        nextDue: { type: string, format: date }
+        lastDone: { type: [string, 'null'], format: date }
+        revision: { type: integer }
+        status: { type: string, enum: [ATIVO, INATIVO] }
+        openTicketCode: { type: [string, 'null'], description: 'Chamado preventivo aberto deste plano' }
+        overdue: { type: boolean }
+        version: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+    PreventivePlanRequest:
+      type: object
+      properties:
+        equipmentId: { type: [string, 'null'], format: uuid, description: 'No cadastro' }
+        description: { type: string }
+        intervalDays: { type: integer, description: 'De 1 a 3650 dias' }
+        nextDue: { type: string, format: date }
     PlannedCost:
       type: object
       properties:

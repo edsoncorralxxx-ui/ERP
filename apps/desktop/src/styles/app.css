@@ -213,6 +213,11 @@ body { background: var(--ground); }
 .rp-ficha__obs { grid-template-columns: 124px minmax(220px, 320px); }
 .rp-ficha__totais { grid-template-columns: 160px 220px; }
 .rp-ficha__grade { max-height: 300px; overflow: auto; }
+/* Aba Execução (Sprint 14): seções de produção, instalação e pós-venda uma embaixo da outra, cada grade com rolagem própria. */
+.rp-execucao { display: flex; flex-direction: column; gap: var(--space-3); max-height: 420px; overflow: auto; }
+.rp-execucao .rp-grid-rolagem { max-height: 180px; overflow: auto; }
+.rp-execucao .rp-ficha-secao { margin: var(--space-2) 0 0; }
+.rp-execucao__acoes { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .rp-ficha__col-num { width: 28px; }
 .rp-ficha__col-curta { width: 60px; }
 .rp-ficha__col-uf { width: 44px; }

@@ -6,10 +6,11 @@ import { useWindow } from '../windows/WindowContext';
 import { somaFaturamento, useFaturamento } from './comum/Faturamento';
 import { GradeHistorico } from './comum/GradeHistorico';
 import { PlannedCostPanel } from './PlannedCostPanel';
+import { ProjectExecutionPanel } from './ProjectExecutionPanel';
 import { useSession } from '../shell/SessionContext';
 import { ESTAGIO, seloEquipamento, seloEstagio, seloTitulo } from './comum/Selos';
 
-type Tab = 'equipamentos' | 'custo' | 'receber' | 'historico';
+type Tab = 'equipamentos' | 'execucao' | 'custo' | 'receber' | 'historico';
 
 /**
  * Detalhe do projeto (formulário "projeto"): o vínculo central entre pedido, cliente, unidade, equipamentos e
@@ -47,7 +48,7 @@ export function ProjectWindow({ recordKey }: { recordKey: string }) {
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.altKey) {
-      const alvo: Record<string, Tab> = { e: 'equipamentos', c: 'custo', r: 'receber', h: 'historico' };
+      const alvo: Record<string, Tab> = { e: 'equipamentos', x: 'execucao', c: 'custo', r: 'receber', h: 'historico' };
       const t = alvo[e.key.toLowerCase()];
       if (!t) return;
       e.preventDefault();
@@ -65,6 +66,7 @@ export function ProjectWindow({ recordKey }: { recordKey: string }) {
   const faturamento = useFaturamento((titulos ?? []).map((t) => t.id));
   const tabs: [Tab, ReactNode][] = [
     ['equipamentos', <span><u>E</u>quipamentos ({equipamentos?.length ?? 0})</span>],
+    ['execucao', <span>E<u>x</u>ecução</span>],
     ['custo', <span><u>C</u>usto planejado</span>],
     ['receber', <span>Parcelas a <u>r</u>eceber ({ativos.length})</span>],
     ['historico', <span><u>H</u>istórico</span>],
@@ -163,6 +165,8 @@ export function ProjectWindow({ recordKey }: { recordKey: string }) {
                   </table>
                   {equipamentos?.length === 0 && <p className="rp-jlista__vazio">O pedido deste projeto não tem linhas de equipamento.</p>}
                 </div>
+              ) : tab === 'execucao' ? (
+                <ProjectExecutionPanel projeto={projeto} />
               ) : tab === 'custo' ? (
                 can('bom.read') ? <PlannedCostPanel projectId={projeto.id} /> : <p className="rp-janela-mdi__aviso">Seu perfil não vê o custo planejado (bom.read).</p>
               ) : tab === 'receber' ? (
@@ -229,7 +233,9 @@ export function ProjectWindow({ recordKey }: { recordKey: string }) {
             OK
           </button>
         </div>
-        <span className="rp-janela-mdi__aviso">{projeto ? `Estágio ${ESTAGIO[projeto.stage].toLowerCase()}; estágios e cronograma entram com o planejamento.` : ''}</span>
+        <span className="rp-janela-mdi__aviso">
+          {projeto ? `Estágio ${ESTAGIO[projeto.stage].toLowerCase()}; o estágio avança com a produção, a instalação e o aceite. O cronograma entra com o planejamento.` : ''}
+        </span>
       </div>
     </>
   );

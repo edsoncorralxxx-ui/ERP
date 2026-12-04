@@ -19,7 +19,7 @@ type Cockpit = {
   billing: Kpi | null; backlog: Kpi | null; backlogEquipment: number | null; funnel: Kpi | null; funnelOpen: number | null; cash: Kpi | null;
   production: Kpi | null; installations: Kpi | null; tickets: Kpi | null; stockBelowMin: Kpi | null; stockBelowMinNames: string[];
   billingVsTarget: Grafico | null; revenueMix: { name: string; value: number }[] | null; backlogByMonth: Grafico | null; cashFlow: Grafico | null;
-  funnelByStage: Grafico | null; alerts: Alerta[]; deliveries: Entrega[];
+  productionByWeek: Grafico | null; funnelByStage: Grafico | null; alerts: Alerta[]; deliveries: Entrega[];
 };
 
 const MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -28,7 +28,7 @@ const COMPARA = [{ valor: 'ANTERIOR', rotulo: 'Mês anterior' }, { valor: 'ANO_A
 const SELO_NIVEL: Record<string, string> = { Atrasada: 'rp-badge rp-badge--cancelado', Crítico: 'rp-badge rp-badge--cancelado', Atenção: 'rp-badge rp-badge--pendente',
   Informativo: 'rp-badge rp-badge--aberto' };
 const ABRE_ALERTA: Record<string, WindowKind> = { project: 'projects', item: 'item', receivables: 'receivables', payables: 'payables', opportunity: 'opportunity',
-  'tax-obligations': 'tax-obligations' };
+  'tax-obligations': 'tax-obligations', 'production-order': 'production-order', 'service-ticket': 'service-ticket', installation: 'installation' };
 
 const mil = (cents: number) => Math.round(cents / 100000);
 const pctBr = (n: number) => `${Math.abs(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
@@ -49,7 +49,7 @@ function periodos(hoje: string) {
  * Meu cockpit do mock (Cockpit-Meu): período e comparação; oito indicadores com a linha dos últimos meses (cada um
  * abre os seus dados); faturamento × meta, receita por linha de produto, carteira por mês de entrega, fluxo de caixa,
  * produção e funil por etapa; o que precisa de atenção, as próximas entregas e a leitura dos números. Tudo vem do
- * servidor (GET /api/v1/cockpit); o que ainda não tem módulo (produção, pós-venda) aparece como tal, sem número inventado.
+ * servidor (GET /api/v1/cockpit); cada indicador exige a permissão de leitura do seu módulo e, sem ela, aparece sem número.
  */
 export function CockpitWindow() {
   const win = useWindow();
@@ -103,6 +103,12 @@ export function CockpitWindow() {
       carteira: s(c.backlogByMonth, 'Empilhadas3D'),
       caixa: s(c.cashFlow, 'Linha'),
       funil: s(c.funnelByStage, 'Barras3D'),
+      // Produção é contagem de equipamentos, não dinheiro: as barras vão em unidades.
+      producao:
+        c.productionByWeek && c.productionByWeek.series.some((x) => x.values.some((v) => v))
+          ? ({ tipo: 'Barras3D', categorias: c.productionByWeek.categories,
+              series: c.productionByWeek.series.map((x) => ({ nome: x.name, valores: x.values })), unidade: 'equipamentos' } as ChartSpec)
+          : null,
     };
   }, [c]);
 
@@ -136,14 +142,6 @@ export function CockpitWindow() {
     const k = ABRE_ALERTA[a.kind];
     if (k) win.open(k, a.key ?? undefined);
   };
-  const semModulo = (titulo: string, icone: string, modulo: string) => (
-    <div className="rp-kpi rp-cockpit__kpi rp-cockpit__kpi--vazio" title={`${modulo} ainda não tem módulo no Renda+`}>
-      <div className="rp-kpi-head"><i className={`rp-ico rp-ico-${icone}`} aria-hidden="true" />{titulo}</div>
-      <div className="rp-kpi-valor">—</div>
-      <div className="rp-kpi-delta">Módulo de {modulo.toLowerCase()} ainda não implantado</div>
-      <Faisca valores={[0, 0]} />
-    </div>
-  );
   const kpi = (k: Kpi | null, titulo: string, icone: string, valor: string, sub: { cls: string; texto: string } | null, abrir: () => void, ouro = false) => (
     <div className="rp-kpi rp-cockpit__kpi" role="button" tabIndex={0} title="Abrir detalhes" onClick={abrir} onKeyDown={(e) => e.key === 'Enter' && abrir()}>
       <div className="rp-kpi-head"><i className={`rp-ico rp-ico-${icone}`} aria-hidden="true" />{titulo}</div>
@@ -185,13 +183,19 @@ export function CockpitWindow() {
               {kpi(c.cash, 'Saldo em caixa e bancos', 'financas', reaisInteiros(c.cash?.value ?? 0), delta(c.cash), () => dados('caixa'), true)}
             </div>
             <div className="rp-dash-kpis">
-              {semModulo('Ordens de produção em andamento', 'producao', 'Produção')}
+              {kpi(c.production, 'Ordens de produção em andamento', 'producao', String(c.production?.value ?? 0),
+                c.production?.note
+                  ? { cls: ' rp-kpi-delta--down', texto: c.production.note }
+                  : delta(c.production), () => dados('producao'))}
               {kpi(c.installations, 'Instalações nos próximos 30 dias', 'instalacoes', String(c.installations?.value ?? 0),
                 c.installations && c.installations.previous != null
                   ? { cls: (c.installations.value ?? 0) >= c.installations.previous ? ' rp-kpi-delta--up' : ' rp-kpi-delta--down',
                       texto: `${(c.installations.value ?? 0) >= c.installations.previous ? '▲' : '▼'} ${Math.abs((c.installations.value ?? 0) - c.installations.previous)} vs. 30 dias anteriores` }
                   : null, () => dados('instalacoes'))}
-              {semModulo('Chamados de pós-venda abertos', 'posvenda', 'Pós-venda')}
+              {kpi(c.tickets, 'Chamados de pós-venda abertos', 'posvenda', String(c.tickets?.value ?? 0),
+                c.tickets?.note
+                  ? { cls: ' rp-kpi-delta--down', texto: c.tickets.note }
+                  : delta(c.tickets, true), () => dados('chamados'))}
               {kpi(c.stockBelowMin, 'Itens abaixo do estoque mínimo', 'estoque', String(c.stockBelowMin?.value ?? 0),
                 nomes.length ? { cls: ' rp-kpi-delta--down', texto: nomes.length > 2 ? `${nomes[0]}, ${nomes[1]} e mais ${nomes.length - 2}` : nomes.join(' e ') }
                   : { cls: ' rp-kpi-delta--up', texto: 'Nenhum item abaixo do mínimo' }, () => dados('estoque'), true)}
@@ -209,8 +213,8 @@ export function CockpitWindow() {
                 arquivo={`fluxo-de-caixa-${c.period}.csv`} />
             </div>
             <div className="rp-dash-row rp-cockpit__linha">
-              <CartaoGrafico icone="producao" titulo="Produção — balanças concluídas por semana" spec={null} altura={220}
-                vazio="As ordens de produção ainda não têm módulo no Renda+; o gráfico entra com ele." arquivo="producao.csv" />
+              <CartaoGrafico icone="producao" titulo="Produção — equipamentos concluídos por semana" spec={specs.producao} altura={220}
+                vazio="Nenhuma ordem de produção concluída nas últimas oito semanas." arquivo={`producao-${c.period}.csv`} />
               <CartaoGrafico icone="oportunidades" titulo="Funil comercial por etapa (mil R$)" spec={specs.funil} altura={220} vazio="Nenhuma oportunidade aberta."
                 arquivo={`funil-por-etapa-${c.period}.csv`} />
             </div>

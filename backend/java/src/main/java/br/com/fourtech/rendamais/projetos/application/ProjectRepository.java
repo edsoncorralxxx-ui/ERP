@@ -37,6 +37,8 @@ public interface ProjectRepository {
 
     Optional<ProjectSummary> findProject(UUID id);
 
+    Optional<Project> findProjectForUpdate(UUID id);
+
     Optional<UUID> projectIdForOrder(UUID orderId);
 
     List<ProjectSummary> listProjects(String search, Project.Stage stage, boolean includeClosed, int limit);

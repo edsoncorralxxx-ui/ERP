@@ -14,6 +14,7 @@ import br.com.fourtech.rendamais.kernel.VersionConflictException;
 import br.com.fourtech.rendamais.plataforma.eventos.Outbox;
 import br.com.fourtech.rendamais.plataforma.web.CorrelationId;
 import br.com.fourtech.rendamais.projetos.api.EquipmentModelApi;
+import br.com.fourtech.rendamais.projetos.api.ProjectExecutionApi;
 import br.com.fourtech.rendamais.projetos.api.ProjectProvisioningApi;
 import br.com.fourtech.rendamais.projetos.api.ProjectQueryApi;
 import br.com.fourtech.rendamais.projetos.domain.Equipment;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,7 +39,7 @@ import java.util.UUID;
  * pedido) e consultados nas janelas Carteira de projetos, Detalhe do projeto e Equipamentos.
  */
 @Service
-public class ProjectService implements ProjectProvisioningApi, ProjectQueryApi, EquipmentModelApi {
+public class ProjectService implements ProjectProvisioningApi, ProjectQueryApi, EquipmentModelApi, ProjectExecutionApi {
 
     static final String PROJECT = "project";
     static final String EQUIPMENT = "equipment";
@@ -171,6 +173,99 @@ public class ProjectService implements ProjectProvisioningApi, ProjectQueryApi, 
         Equipment e = s.equipment();
         return new EquipmentRef(e.id(), e.code(), e.projectId(), s.projectCode(), e.modelId(), s.modelCode(), s.modelName(),
                 e.serialNumber(), e.status() == Equipment.Status.ATIVO);
+    }
+
+    // ───────────── Execução: produção, instalação e aceite (Sprint 14) ─────────────
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<EquipmentInfo> equipmentInfo(UUID equipmentId) {
+        return repository.findEquipment(equipmentId).map(this::info);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EquipmentInfo> projectEquipment(UUID projectId) {
+        return repository.listEquipment(null, projectId, true, 1000).stream()
+                .sorted(java.util.Comparator.comparing(s -> s.equipment().code())).map(this::info).toList();
+    }
+
+    private EquipmentInfo info(ProjectRepository.EquipmentSummary s) {
+        Equipment e = s.equipment();
+        Project p = repository.findProject(e.projectId()).orElseThrow().project();
+        return new EquipmentInfo(e.id(), e.code(), s.modelName(), e.serialNumber(), e.status() == Equipment.Status.ATIVO, p.id(), p.code(),
+                p.name(), p.stage().name(), p.contractDelivery(), e.customerId(), s.customerCode(), s.customerName(), e.unitName(),
+                e.producedOn(), e.acceptedOn(), e.warrantyStart(), e.warrantyMonths(), e.warrantyEnd());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void productionReleased(UUID equipmentId) {
+        advance(lockedEquipment(equipmentId).projectId(), Project.Stage.PRODUCAO, "Ordem de produção liberada");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void produced(UUID equipmentId, LocalDate on) {
+        Equipment current = lockedEquipment(equipmentId);
+        String actor = CurrentUserHolder.actorName();
+        Equipment done = current.produced(on, clock.instant(), actor);
+        repository.update(done, current.version());
+        audit.record(new AuditEntry(actor, "EQUIPMENT_PRODUCED", EQUIPMENT, equipmentId.toString(), done.version(), null,
+                Map.of("producedOn", new AuditEntry.Change(str(current.producedOn()), str(on))), CorrelationId.current()));
+        outbox.append("EquipmentUpdated", EQUIPMENT, equipmentId.toString(),
+                Map.of("equipmentId", equipmentId.toString(), "changedFields", List.of("producedOn")), actor);
+        boolean all = repository.equipmentOf(done.projectId()).stream()
+                .filter(e -> e.status() == Equipment.Status.ATIVO).allMatch(e -> e.producedOn() != null);
+        if (all) advance(done.projectId(), Project.Stage.INSTALACAO, "Produção de todos os equipamentos concluída");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void installationStarted(UUID equipmentId) {
+        advance(lockedEquipment(equipmentId).projectId(), Project.Stage.INSTALACAO, "Instalação iniciada");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void accepted(UUID equipmentId, LocalDate on, int warrantyMonths) {
+        Equipment current = lockedEquipment(equipmentId);
+        String actor = CurrentUserHolder.actorName();
+        Equipment done = current.accepted(on, warrantyMonths, clock.instant(), actor);
+        repository.update(done, current.version());
+        Map<String, AuditEntry.Change> changes = new LinkedHashMap<>();
+        changes.put("acceptedOn", new AuditEntry.Change(str(current.acceptedOn()), str(on)));
+        changes.put("warrantyStart", new AuditEntry.Change(str(current.warrantyStart()), str(on)));
+        changes.put("warrantyMonths", new AuditEntry.Change(current.warrantyMonths() == null ? null : current.warrantyMonths().toString(),
+                Integer.toString(warrantyMonths)));
+        audit.record(new AuditEntry(actor, "EQUIPMENT_ACCEPTED", EQUIPMENT, equipmentId.toString(), done.version(), null, changes,
+                CorrelationId.current()));
+        outbox.append("EquipmentUpdated", EQUIPMENT, equipmentId.toString(),
+                Map.of("equipmentId", equipmentId.toString(), "changedFields", List.of("acceptedOn", "warrantyStart", "warrantyMonths")), actor);
+        boolean all = repository.equipmentOf(done.projectId()).stream()
+                .filter(e -> e.status() == Equipment.Status.ATIVO).allMatch(e -> e.acceptedOn() != null);
+        if (all) advance(done.projectId(), Project.Stage.ACEITO, "Aceite de todos os equipamentos");
+    }
+
+    private Equipment lockedEquipment(UUID id) {
+        return repository.findEquipmentForUpdate(id).orElseThrow(ProjectService::equipmentNotFound);
+    }
+
+    /** Avança o estágio do projeto (nunca volta), com auditoria e o evento ProjectStageChanged. */
+    private void advance(UUID projectId, Project.Stage target, String reason) {
+        Project current = repository.findProjectForUpdate(projectId).orElseThrow(() -> new NotFoundException("Projeto não encontrado."));
+        String actor = CurrentUserHolder.actorName();
+        Project next = current.advanceTo(target, clock.instant(), actor);
+        if (next == current) return;
+        repository.update(next);
+        audit.record(new AuditEntry(actor, "PROJECT_STAGE_CHANGED", PROJECT, projectId.toString(), next.version(), reason,
+                Map.of("stage", new AuditEntry.Change(current.stage().name(), next.stage().name())), CorrelationId.current()));
+        outbox.append("ProjectStageChanged", PROJECT, projectId.toString(),
+                Map.of("projectId", projectId.toString(), "stage", next.stage().name(), "active", true), actor);
+    }
+
+    private static String str(Object o) {
+        return o == null ? null : o.toString();
     }
 
     // ───────────── Modelos de equipamento (Sprint 10) ─────────────
