@@ -1,6 +1,6 @@
 # Sprint 14 — Produção e instalação (B09) e pós-venda (B11): do equipamento fabricado ao chamado atendido
 
-Situação: **Entregue para Review** (03/12/2026). Pedido do PO na conversa de 03/12/2026: *"Produção e instalação (B09) ou Pós-venda (B11) faça"* — escolhidos **os dois**, com as respostas dele às três perguntas do planning:
+Situação: **Aprovada pelo PO na Review** (04/12/2026: *"sprint é a 14 aprovada"*), com as decisões abaixo aceitas como escritas. Entregue para Review em 03/12/2026. Pedido do PO na conversa de 03/12/2026: *"Produção e instalação (B09) ou Pós-venda (B11) faça"* — escolhidos **os dois**, com as respostas dele às três perguntas do planning:
 
 | Pergunta | Resposta do PO |
 |---|---|
@@ -31,7 +31,7 @@ O mock *Renda+ ERP MOCK* não desenhou estas telas (os itens dos menus Produçã
 | **assistencia** — Assistência técnica | Chamado → diagnóstico → OS → peças/horas → solução, ligados ao equipamento; garantia avaliada por termos; peças pelo estoque, custo uma vez | Chamado `CH-000001` corretivo ou preventivo, canal, sintoma, prioridade com **prazo de atendimento** (10, 5, 2 ou 1 dia), **garantia derivada do aceite** do equipamento na data da abertura, atendimentos remotos e presenciais com horas, **peças** marcadas em garantia ou cobradas, encerramento com causa e solução. A baixa de estoque da peça entra com o B08 |
 | **preventiva** — Manutenção preventiva | Plano versionado por equipamento; cada ocorrência gera no máximo uma OS; reagendamento preserva a data anterior | Plano `PM-00001` por equipamento, periodicidade em dias, próxima data, revisões. **Gerar chamados** abre um chamado preventivo para cada plano que vence em até 30 dias; a chave (plano, revisão, data) no banco impede duplicar, e encerrar o chamado adia a próxima data |
 
-## Decisões (para confirmar na Review)
+## Decisões (aceitas pelo PO na Review de 04/12/2026)
 
 | Tema | Decisão |
 |---|---|
