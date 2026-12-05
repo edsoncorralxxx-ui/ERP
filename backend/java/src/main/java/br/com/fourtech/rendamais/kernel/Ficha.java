@@ -1,4 +1,4 @@
-package br.com.fourtech.rendamais.cadastros.domain;
+package br.com.fourtech.rendamais.kernel;
 
 import br.com.fourtech.rendamais.kernel.DomainException.FieldIssue;
 
@@ -17,8 +17,15 @@ import java.util.regex.Pattern;
  * Campos de ficha sem regra própria (abas Geral, Pagamento, Fiscal… do mock): cada chave tem tipo, tamanho e limites,
  * e o valor validado vai para a coluna {@code profile} (jsonb) do cadastro. Chave desconhecida é recusada; valor vazio
  * some do mapa. Números decimais ficam como texto com ponto ("3.00"), dinheiro em centavos (ADR-006).
+ *
+ * <p>Campos personalizados (Sprint 16, Estúdio) têm chave começada por {@link #PERSONALIZADO} e convivem na mesma
+ * coluna: a ficha do sistema não os conhece, então os deixa passar como vieram — quem grava os valida antes pela
+ * definição publicada da tela ({@code estudio.api.CustomFieldsApi}). Uma chave do sistema nunca começa por ele.
  */
 public final class Ficha {
+
+    /** Prefixo das chaves dos campos personalizados. */
+    public static final String PERSONALIZADO = "x_";
 
     public enum Tipo { TEXTO, EMAIL, INTEIRO, DECIMAL, CENTAVOS, BOOLEANO, DATA, OPCAO }
 
@@ -72,6 +79,11 @@ public final class Ficha {
         }
     }
 
+    /** Ficha com os campos informados, na ordem (a dos campos personalizados publicados, por exemplo). */
+    public static Ficha de(List<Campo> lista) {
+        return new Ficha(lista.toArray(Campo[]::new));
+    }
+
     public boolean has(String chave) {
         return campos.containsKey(chave);
     }
@@ -84,7 +96,7 @@ public final class Ficha {
         Map<String, Object> out = new LinkedHashMap<>();
         if (dados == null) return out;
         for (String k : dados.keySet()) {
-            if (!campos.containsKey(k)) issues.add(new FieldIssue(prefixo + k, "Campo desconhecido."));
+            if (!campos.containsKey(k) && !k.startsWith(PERSONALIZADO)) issues.add(new FieldIssue(prefixo + k, "Campo desconhecido."));
         }
         for (Campo c : campos.values()) {
             Object raw = dados.get(c.chave());
@@ -102,6 +114,10 @@ public final class Ficha {
             };
             if (v != null) out.put(c.chave(), v);
         }
+        // Personalizados que esta ficha não declara passam como vieram (já validados pela definição da tela).
+        dados.forEach((k, v) -> {
+            if (k.startsWith(PERSONALIZADO) && !campos.containsKey(k) && v != null) out.put(k, v);
+        });
         return Collections.unmodifiableMap(out);
     }
 
@@ -117,6 +133,9 @@ public final class Ficha {
                 default -> v.toString();
             });
         }
+        perfil.forEach((k, v) -> {
+            if (k.startsWith(PERSONALIZADO) && !campos.containsKey(k)) m.put(k, v == null ? null : v.toString());
+        });
         return m;
     }
 

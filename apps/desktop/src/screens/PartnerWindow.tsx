@@ -12,6 +12,9 @@ import {
   Linha, Marca, Observacoes, Secao, Seta, useApi, useReferencia, type Aba, type Indicador,
 } from './comum/Ficha';
 import { Selecao } from './comum/Selecao';
+import { personalizados, ProvedorDefinicao, tiposPersonalizados, useDefinicao, useDefinicaoPublicada, valorParaApi, valorParaTela,
+  type TipoCampo } from '../estudio/definicao';
+import { BotoesPersonalizados, CamposPersonalizados } from '../estudio/Personalizados';
 import { classeSelo, ICONE_ATIVIDADE, SITUACAO_ATIVIDADE, TIPO_ATIVIDADE, type Atividade } from './comum/CrmMock';
 
 const ROTA: Record<PapelParceiro, string> = { CLIENTE: 'customers', FORNECEDOR: 'suppliers', TRANSPORTADORA: 'carriers', SOCIO: 'socios' };
@@ -41,10 +44,13 @@ const TIPO_END: Record<TipoEndereco, string> = { COBRANCA: 'Cobrança', ENTREGA:
 const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
 const RETENCOES = [['withholdIss', 'ISS'], ['withholdIrrf', 'IRRF'], ['withholdPis', 'PIS'], ['withholdCofins', 'COFINS'], ['withholdCsll', 'CSLL'], ['withholdInss', 'INSS']] as const;
 
-type TabId = 'geral' | 'end' | 'cont' | 'pag' | 'fis' | 'ativ' | 'doc' | 'hist';
+type TabId = 'geral' | 'end' | 'cont' | 'pag' | 'fis' | 'comp' | 'ativ' | 'doc' | 'hist';
+/** Tela do Estúdio de cada papel (a mesma chave da lista de cadastro). */
+const TELA: Record<PapelParceiro, string> = { CLIENTE: 'clientes', FORNECEDOR: 'fornecedores', TRANSPORTADORA: 'transportadoras', SOCIO: 'socios' };
 const ABAS: Aba<TabId>[] = [
   { id: 'geral', rotulo: 'Geral', tecla: 'G' }, { id: 'end', rotulo: 'Endereços', tecla: 'E' }, { id: 'cont', rotulo: 'Contatos', tecla: 'o' },
-  { id: 'pag', rotulo: 'Pagamento', tecla: 'P' }, { id: 'fis', rotulo: 'Fiscal', tecla: 'F' }, { id: 'ativ', rotulo: 'Atividades', tecla: 'A' },
+  { id: 'pag', rotulo: 'Pagamento', tecla: 'P' }, { id: 'fis', rotulo: 'Fiscal', tecla: 'F' }, { id: 'comp', rotulo: 'Complementos', tecla: 'm' },
+  { id: 'ativ', rotulo: 'Atividades', tecla: 'A' },
   { id: 'doc', rotulo: 'Documentos', tecla: 'u' }, { id: 'hist', rotulo: 'Histórico', tecla: 'H' },
 ];
 
@@ -62,7 +68,8 @@ const DECIMAL = new Set(['defaultDiscountPercent', 'lateInterestPercent']);
 const BOOLEANO = new Set(['blocked', 'withholdIss', 'withholdIrrf', 'withholdPis', 'withholdCofins', 'withholdCsll', 'withholdInss']);
 const DATA = new Set(['blockedFrom', 'blockedTo']);
 
-const deApi = (k: string, v: PerfilValor | undefined): string => {
+const deApi = (k: string, v: PerfilValor | undefined, tipos: Record<string, TipoCampo> = {}): string => {
+  if (k.startsWith('x_')) return valorParaTela(tipos[k], v);
   if (v === undefined || v === null) return '';
   if (BOOLEANO.has(k)) return v === true ? 'true' : '';
   if (DINHEIRO.has(k)) return centavos(v as number);
@@ -70,7 +77,8 @@ const deApi = (k: string, v: PerfilValor | undefined): string => {
   if (DATA.has(k)) return dataDaApi(String(v));
   return String(v);
 };
-const paraApi = (k: string, v: string): PerfilValor | null => {
+const paraApi = (k: string, v: string, tipos: Record<string, TipoCampo> = {}): PerfilValor | null => {
+  if (k.startsWith('x_')) return valorParaApi(tipos[k], v);
   if (!v.trim()) return null;
   if (BOOLEANO.has(k)) return v === 'true';
   if (DINHEIRO.has(k)) return centavosParaApi(v);
@@ -86,9 +94,9 @@ const vazio = (papel: PapelParceiro): Form => ({
   ...(papel === 'TRANSPORTADORA' ? { p: { modal: 'Rodoviário' } } : {}),
 });
 
-const toForm = (x: Partner): Form => ({
+const toForm = (x: Partner, tipos: Record<string, TipoCampo> = {}): Form => ({
   code: x.code, serie: 'AUTO', legalName: x.legalName, tradeName: x.tradeName ?? '', cnpj: x.cnpjFormatted ?? x.cnpj ?? '', group: x.group ?? '',
-  p: Object.fromEntries(Object.entries(x.profile ?? {}).map(([k, v]) => [k, deApi(k, v)])),
+  p: Object.fromEntries(Object.entries(x.profile ?? {}).map(([k, v]) => [k, deApi(k, v, tipos)])),
   units: x.units.map((u) => ({
     id: u.id, kind: u.kind ?? 'UNIDADE', name: u.name ?? '', street: u.street ?? '', number: u.number ?? '', district: u.district ?? '', city: u.city ?? '',
     state: u.state ?? '', postalCode: u.postalCode ?? '', cnpj: u.cnpjFormatted ?? '', isDefault: !!u.isDefault,
@@ -102,14 +110,14 @@ const toForm = (x: Partner): Form => ({
 const cep = (v: string) => (/^\d{8}$/.test(v) ? `${v.slice(0, 5)}-${v.slice(5)}` : v);
 const nulo = (s: string) => (s.trim() ? s.trim() : null);
 
-function toRequest(f: Form, papel: PapelParceiro, x: Partner | null) {
+function toRequest(f: Form, papel: PapelParceiro, x: Partner | null, tipos: Record<string, TipoCampo> = {}) {
   const p = { ...f.p };
   p.blocked = f.situacao === 'BLOQUEADO' ? 'true' : '';
   p.blockedReason = f.situacao === 'BLOQUEADO' ? f.motivo : '';
   if (f.situacao !== 'BLOQUEADO') { p.blockedFrom = ''; p.blockedTo = ''; }
   const profile: Record<string, PerfilValor> = {};
   Object.entries(p).forEach(([k, v]) => {
-    const a = paraApi(k, v ?? '');
+    const a = paraApi(k, v ?? '', tipos);
     if (a !== null && a !== '') profile[k] = a;
   });
   return {
@@ -176,6 +184,14 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
   const chave = useRef(novaChave());
   const nome = NOME[papel];
   const rota = ROTA[papel];
+  // Estúdio (Sprint 16): a definição publicada da tela do papel; no modo edição, a do rascunho que o Estúdio passa.
+  const externo = useDefinicao();
+  const emEstudio = !!externo?.estudio;
+  const { definicao: publicada, pronta } = useDefinicaoPublicada(emEstudio ? null : TELA[papel]);
+  const definicao = emEstudio ? externo?.definicao ?? null : publicada;
+  const tipos = useMemo(() => tiposPersonalizados(definicao), [definicao]);
+  const tiposRef = useRef(tipos);
+  tiposRef.current = tipos;
 
   const condicoes = useReferencia('condicoes');
   const formas = useReferencia('formas');
@@ -187,7 +203,7 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
   const inativo = reg?.status === 'INATIVO';
   const podeEditar = adicao ? can('partner.create') : can('partner.update');
   const ro = !podeEditar || (!adicao && !editando);
-  const original = useMemo(() => (reg ? toForm(reg) : vazio(papel)), [reg, papel]);
+  const original = useMemo(() => (reg ? toForm(reg, tipos) : vazio(papel)), [reg, papel, tipos]);
   const alterado = useMemo(() => JSON.stringify(form) !== JSON.stringify(original), [form, original]);
   const registro = reg ? `${nome.artigo} ${reg.code}` : `${nome.artigo} novo`;
 
@@ -198,7 +214,7 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
     setReg(x);
     setId(x.id);
     setEtag(e ?? `"${x.version}"`);
-    setForm(toForm(x));
+    setForm(toForm(x, tiposRef.current));
     setErros({});
   }, []);
 
@@ -222,9 +238,10 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
     }
   }, [aplicar, carregarResumo]);
 
+  // O registro carrega depois da definição: os campos personalizados convertem pelo tipo publicado.
   useEffect(() => {
-    if (id) void carregar(id, papel);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (id && pronta) void carregar(id, papel);
+  }, [pronta]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (tab !== 'ativ' || !id || atividades !== null) return;
@@ -244,7 +261,7 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
       x.details.forEach((d) => d.field && (map[d.field] = d.message));
       setErros(map);
       const campos = Object.keys(map);
-      const aba = (k: string): TabId => (k.startsWith('units') ? 'end' : k.startsWith('contacts') ? 'cont'
+      const aba = (k: string): TabId => (k.startsWith('profile.x_') ? 'comp' : k.startsWith('units') ? 'end' : k.startsWith('contacts') ? 'cont'
         : /profile\.(payment|priceList|default|late|credit|pix|bank)/.test(k) ? 'pag'
           : /profile\.(tax|icms|municipal|cnae|nfe|withhold)/.test(k) ? 'fis' : 'geral');
       if (campos.length) setTab(aba(campos[0]));
@@ -263,7 +280,7 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
     const f = formRef.current;
     setGravando(true);
     try {
-      const body = toRequest(f, papel, reg);
+      const body = toRequest(f, papel, reg, tiposRef.current);
       let r = reg
         ? await api.put<Partner>(`/api/v1/${rota}/${reg.id}`, body, etag)
         : await api.post<Partner>(`/api/v1/${rota}`, body, { 'Idempotency-Key': chave.current });
@@ -407,7 +424,9 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
   const contato = form.contacts[selCont];
   const transpSel = transportadoras.find((t) => t.legalName === pv('defaultCarrier'));
 
-  const abas = ABAS.map((a) => ((a.id === 'ativ' || a.id === 'doc' || a.id === 'hist') && adicao ? { ...a, desabilitada: true } : a));
+  const temComplementos = emEstudio || personalizados(definicao).some((c) => !c.hidden);
+  const abas = ABAS.filter((a) => a.id !== 'comp' || temComplementos)
+    .map((a) => ((a.id === 'ativ' || a.id === 'doc' || a.id === 'hist') && adicao ? { ...a, desabilitada: true } : a));
   const sel = (k: string, opcoes: { valor: string; rotulo: string }[], largura = '100%') => (
     <Selecao id={fid(k)} valor={pv(k)} onChange={(v) => setP(k, v)} opcoes={comAtual(opcoes, pv(k))} disabled={!podeEditar}
       aria-invalid={!!erros[`profile.${k}`]} largura={largura} />
@@ -426,7 +445,7 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
   }
 
   return (
-    <>
+    <ProvedorDefinicao definicao={definicao} windowId={win.windowId} estudio={externo?.estudio}>
       {editando && !adicao && (
         <BarraEdicao registro={registro} gravando={gravando} onCancelar={cancelarEdicao} onSalvar={() => void gravar()}
           onExcluir={excluirCmd} />
@@ -698,6 +717,7 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
             </div>
           )}
 
+          {tab === 'comp' && <CamposPersonalizados valores={form.p} onChange={setP} ro={ro} erros={erros} fid={fid} />}
           {tab === 'doc' && <Anexos dono="partner" donoId={id} ro={!can('attachment.update')} />}
           {tab === 'hist' && <HistoricoFicha caminho={id ? `/api/v1/${rota}/${id}/history` : null} />}
         </div>
@@ -711,6 +731,7 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
           <button type="button" className="rp-btn" onClick={() => win.requestClose()}>Cancelar</button>
         </div>
         <div>
+          <BotoesPersonalizados codigo={reg?.code ?? ''} valores={form.p} adicao={adicao} />
           <button type="button" className="rp-btn" disabled={adicao} onClick={() => win.open('crm-agenda')}>{comAtalho('Atividade', 'd')}</button>
           {papel === 'CLIENTE' && (
             <>
@@ -747,7 +768,7 @@ export function PartnerWindow({ recordKey }: { recordKey: string }) {
           </div>
         </div>
       )}
-    </>
+    </ProvedorDefinicao>
   );
 
   function celula(valor: string, onChange: (v: string) => void, rotulo: string, max: number, erro?: string) {

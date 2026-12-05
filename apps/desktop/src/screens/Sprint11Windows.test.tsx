@@ -260,7 +260,14 @@ describe('Funil, agenda e carga', () => {
 
   it('agenda mostra a semana, conclui a atividade com as anotações e a lista abre a oportunidade', async () => {
     const posts: TransportRequest[] = [];
-    const hoje = hojeIso();
+    // A agenda mostra de segunda a sexta da semana de hoje: no sábado e no domingo, a atividade vai para a sexta.
+    const hoje = (() => {
+      const h = hojeIso();
+      const d = new Date(Number(h.slice(0, 4)), Number(h.slice(5, 7)) - 1, Number(h.slice(8, 10)));
+      const recua = d.getDay() === 6 ? 1 : d.getDay() === 0 ? 2 : 0;
+      d.setDate(d.getDate() - recua);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })();
     const ativ = (id: string, assunto: string, hora: string, status: string, situation: string) => ({
       id, kind: 'REUNIAO', subject: assunto, day: hoje, startTime: `${hora}:00`, endTime: `${String(Number(hora.slice(0, 2)) + 1).padStart(2, '0')}:30:00`, durationMin: 90, partnerId: 'c-1',
       partnerCode: 'C00001', partnerName: 'Fecularia Noroeste Ltda.', leadId: null, leadCode: null, leadName: null, opportunityId: 'o-1', opportunityCode: 'OP00001',

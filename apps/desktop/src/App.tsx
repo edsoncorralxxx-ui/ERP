@@ -26,6 +26,7 @@ import { DistributionWindow } from './screens/DistributionWindow';
 import { DistributionRulesWindow } from './screens/DistributionRulesWindow';
 import { DistributionRuleWindow } from './screens/DistributionRuleWindow';
 import { ProfitPanelWindow } from './screens/ProfitPanelWindow';
+import { StudioWindow } from './estudio/StudioWindow';
 import { CompanyProfileWindow } from './screens/CompanyProfileWindow';
 import { CustomerWindow } from './screens/CustomerWindow';
 import { CustomersWindow } from './screens/CustomersWindow';
@@ -155,6 +156,7 @@ const KINDS: Record<WindowKind, { title: string; size: { w: number; h: number } 
   'distribution-rules': { title: 'Regras de distribuição', size: { w: 1100, h: 600 } },
   'distribution-rule': { title: 'Regra de distribuição', size: { w: 980, h: 660 } },
   'profit-panel': { title: 'Painel de lucros', size: { w: 1200, h: 780 } },
+  'studio-form': { title: 'Estúdio', size: { w: 1480, h: 860 } },
 };
 
 /** Título de abertura: as janelas genéricas (lista e tabela de cadastro, parceiro) dependem do registro. */
@@ -164,6 +166,7 @@ function tituloDe(kind: WindowKind, recordKey: string): string {
   if (kind === 'partner') return tituloParceiro(recordKey);
   if (kind === 'item') return tituloItem(recordKey);
   if (kind === 'cockpit-dados') return tituloDados(recordKey);
+  if (kind === 'studio-form') return `Estúdio — ${CADASTROS[recordKey]?.titulo ?? recordKey}`;
   return KINDS[kind].title;
 }
 
@@ -395,6 +398,8 @@ function Shell({ user, onLock, onSignOut }: { user: SessionUser; onLock: () => v
     for (const w of state.windows) {
       map[w.id] = {
         windowId: w.id,
+        kind: w.kind,
+        recordKey: w.recordKey,
         setDirty: (dirty) => dispatch({ type: 'setDirty', id: w.id, dirty }),
         registerCommands: (c) =>
           setCommands((prev) => {
@@ -617,6 +622,8 @@ function Shell({ user, onLock, onSignOut }: { user: SessionUser; onLock: () => v
                         <DistributionRuleWindow recordKey={w.recordKey} />
                       ) : w.kind === 'profit-panel' ? (
                         <ProfitPanelWindow />
+                      ) : w.kind === 'studio-form' ? (
+                        <StudioWindow recordKey={w.recordKey} />
                       ) : w.kind === 'partner' ? (
                         <PartnerWindow recordKey={w.recordKey} />
                       ) : (

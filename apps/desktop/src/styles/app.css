@@ -416,3 +416,32 @@ body { background: var(--ground); }
 .rp-fiscal__ponto { display: block; width: 4px; height: 4px; margin: 0 auto; border-radius: 50%; background: var(--gold); }
 .rp-fiscal__ponto--ok { background: var(--status-success); }
 .rp-fiscal__previa { max-height: 260px; overflow: auto; }
+
+/* Estúdio (Sprint 16): o editor de telas. A ficha real aparece em modo edição; cada campo e botão é um alvo de clique e
+   de soltar. Só tokens do design system. */
+.rp-estudio { display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; gap: var(--space-3); height: 100%; min-height: 0; }
+.rp-estudio__paleta, .rp-estudio__inspetor { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; overflow: auto;
+  border: 1px solid var(--panel-border); background: var(--surface-panel); padding: var(--space-3); }
+.rp-estudio__paleta h3, .rp-estudio__inspetor h3 { margin: 0; font: var(--text-section); color: var(--ink-heading); }
+.rp-estudio__peca { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border: 1px solid var(--field-border);
+  background: var(--surface-form); color: var(--ink); font: var(--text-body); cursor: grab; text-align: left; }
+.rp-estudio__peca:focus-visible { outline: 2px solid var(--search-focus); outline-offset: 1px; }
+.rp-estudio__tela { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: auto; border: 1px solid var(--window-border); }
+.rp-estudio__tela > .rp-window-body { flex: 1 1 auto; }
+.rp-estudio__alvo { cursor: pointer; }
+/* No Estúdio o campo é uma amostra: o clique vai para a linha (escolher), nunca para o controle — inclusive os
+   desabilitados, que o navegador não deixa receber clique. */
+.rp-estudio__alvo .rp-ficha-linha__campo, .rp-estudio__alvo .rp-ficha-linha__campo * { pointer-events: none; }
+.rp-estudio__alvo:hover { background: var(--grid-row-selected); }
+.rp-estudio__alvo[aria-selected='true'], .rp-estudio__alvo[aria-pressed='true'] { outline: 2px solid var(--search-focus); outline-offset: -1px; background: var(--grid-row-selected); }
+.rp-estudio__escondido { opacity: 0.45; }
+.rp-estudio__sobre { box-shadow: inset 0 3px 0 var(--search-focus); }
+.rp-estudio__personalizados { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2) 0; }
+.rp-estudio__secao { display: flex; flex-direction: column; }
+.rp-estudio__secao-titulo { margin: 0 0 var(--space-1); font: var(--text-label-strong); color: var(--ink-heading); }
+.rp-estudio__dica { margin: 0 0 var(--space-1) 184px; font: var(--text-caption); color: var(--ink-muted); }
+.rp-estudio__soltar { padding: var(--space-3); border: 1px dashed var(--field-border); color: var(--ink-muted); font: var(--text-caption); text-align: center; }
+.rp-estudio__soltar--botao { display: inline-flex; align-items: center; padding: 0 var(--space-3); min-height: 22px; }
+.rp-estudio__botoes { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.rp-estudio__inspetor .rp-form { grid-template-columns: 92px 10px minmax(0, 1fr); }
+.rp-estudio__aviso { margin: 0; font: var(--text-caption); color: var(--ink-muted); }

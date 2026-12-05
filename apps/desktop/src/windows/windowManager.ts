@@ -74,6 +74,7 @@ export const WINDOW_KINDS = [
   'distribution-rules',
   'distribution-rule',
   'profit-panel',
+  'studio-form',
 ] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
 export type WindowMode = 'normal' | 'minimized' | 'maximized';

@@ -158,4 +158,11 @@ public final class Permissions {
     public static final String DISTRIBUTION_POLICY_ADMIN = "distribution_policy.admin";
 
     private Permissions() { }
+
+    // Estúdio (Sprint 16): editar a definição das telas e publicá-la. Ler a definição publicada não exige permissão:
+    // toda ficha precisa dela para se desenhar.
+    /** Abrir o Estúdio e editar o rascunho de uma tela. */
+    public static final String FORM_DEFINITION_EDIT = "form_definition.edit";
+    /** Publicar o rascunho (passa a valer em todas as fichas) e restaurar revisões. */
+    public static final String FORM_DEFINITION_PUBLISH = "form_definition.publish";
 }

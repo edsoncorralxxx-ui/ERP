@@ -3,6 +3,7 @@ import { api, ApiError } from '../../api/client';
 import type { HistoryEntry } from '../../api/types';
 import { dataDaApi, dataHora, reais } from '../../format';
 import { useWindow } from '../../windows/WindowContext';
+import { campoDoSistema, useDefinicao } from '../../estudio/definicao';
 import { Selecao } from './Selecao';
 import { ROTULO_HISTORICO, ACAO_HISTORICO, valorHistorico } from './GradeHistorico';
 
@@ -13,7 +14,13 @@ import { ROTULO_HISTORICO, ACAO_HISTORICO, valorHistorico } from './GradeHistori
  * das abas (endereços, atividades, documentos, histórico) e a confirmação de exclusão.
  */
 
-/** Linha de campo: rótulo (com a seta de link opcional) · asterisco · campo. `largura` é a coluna do rótulo. */
+/**
+ * Linha de campo: rótulo (com a seta de link opcional) · asterisco · campo. `largura` é a coluna do rótulo.
+ *
+ * Com a definição da tela (Estúdio, Sprint 16), a linha vale o que a empresa publicou para o campo do sistema: rótulo
+ * trocado e campo escondido. A chave vem do `id` (`janela-chave`), então nenhuma tela precisa mudar campo a campo. No modo
+ * edição do Estúdio, a linha escondida aparece esmaecida e o clique escolhe o campo no inspetor.
+ */
 export function Linha({ id, rotulo, seta, req, erro, largura = 136, children, alto }: {
   id?: string;
   rotulo: ReactNode;
@@ -24,18 +31,33 @@ export function Linha({ id, rotulo, seta, req, erro, largura = 136, children, al
   alto?: boolean;
   children: ReactNode;
 }) {
+  const ctx = useDefinicao();
+  const chave = ctx && id && id.startsWith(`${ctx.windowId}-`) ? id.slice(ctx.windowId.length + 1) : null;
+  const sistema = chave ? campoDoSistema(ctx?.definicao ?? null, chave) : undefined;
+  const estudio = chave ? ctx?.estudio : undefined;
+  if (sistema?.hidden && !estudio) return null;
+  const rot = sistema?.label ?? rotulo;
+  const ref = `CAMPO:${chave}`;
+  const escolher = estudio
+    ? () => estudio.selecionar(ref, { rotulo: typeof rotulo === 'string' ? rotulo : chave ?? '', req: !!req })
+    : undefined;
+  const classe = `rp-ficha-linha${alto ? ' rp-ficha-linha--alta' : ''}${estudio ? ' rp-estudio__alvo' : ''}${sistema?.hidden ? ' rp-estudio__escondido' : ''}`;
   return (
     <>
-      <div className={`rp-ficha-linha${alto ? ' rp-ficha-linha--alta' : ''}`} style={{ gridTemplateColumns: `${largura}px 14px minmax(0, 1fr)` }}>
+      <div className={classe} style={{ gridTemplateColumns: `${largura}px 14px minmax(0, 1fr)` }}
+        {...(estudio ? {
+          'aria-selected': estudio.selecionado === ref, 'data-estudio': ref, title: sistema?.hidden ? 'Escondido nesta tela' : 'Escolher este campo',
+          onClickCapture: (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); escolher?.(); },
+        } : {})}>
         {id ? (
           <label htmlFor={id} className="rp-link-field rp-ficha-linha__rot">
             {seta && <Seta {...seta} />}
-            {rotulo}
+            {rot}
           </label>
         ) : (
           <span className="rp-link-field rp-ficha-linha__rot">
             {seta && <Seta {...seta} />}
-            {rotulo}
+            {rot}
           </span>
         )}
         {req ? <span className="rp-req" aria-hidden="true">*</span> : <span />}

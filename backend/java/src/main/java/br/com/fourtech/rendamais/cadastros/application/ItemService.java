@@ -6,6 +6,7 @@ import br.com.fourtech.rendamais.acesso.api.Permissions;
 import br.com.fourtech.rendamais.auditoria.api.AuditEntry;
 import br.com.fourtech.rendamais.auditoria.api.AuditQuery;
 import br.com.fourtech.rendamais.auditoria.api.AuditTrail;
+import br.com.fourtech.rendamais.estudio.api.CustomFieldsApi;
 import br.com.fourtech.rendamais.cadastros.domain.Item;
 import br.com.fourtech.rendamais.cadastros.domain.ItemData;
 import br.com.fourtech.rendamais.cadastros.domain.Partner;
@@ -44,9 +45,11 @@ public class ItemService {
     private final Outbox outbox;
     private final CommandReceipts receipts;
     private final Clock clock;
+    private final CustomFieldsApi customFields;
 
     public ItemService(ItemRepository repository, CatalogRepository catalog, AuditTrail audit, AuditQuery auditQuery,
-                       Outbox outbox, CommandReceipts receipts, Clock clock) {
+                       Outbox outbox, CommandReceipts receipts, Clock clock, CustomFieldsApi customFields) {
+        this.customFields = customFields;
         this.repository = repository;
         this.catalog = catalog;
         this.audit = audit;
@@ -113,7 +116,7 @@ public class ItemService {
                         List.of(new FieldIssue("code", "Código já usado.")));
             }
         }
-        Item item = Item.register(code, data, lookups(null), now, user.username());
+        Item item = Item.register(code, withCustom(data, null, Map.of()), lookups(null), now, user.username());
         repository.insert(item);
         Map<String, AuditEntry.Change> changes = new LinkedHashMap<>();
         changes.put("code", new AuditEntry.Change(null, item.code()));
@@ -125,6 +128,27 @@ public class ItemService {
         return item;
     }
 
+    /** Tela do Estúdio do tipo do item: produtos, serviços ou materiais e componentes. */
+    static String formKey(ItemData data, Item.Type known) {
+        String t = data.type() != null && !data.type().isBlank() ? data.type().strip().toUpperCase(java.util.Locale.ROOT)
+                : known != null ? known.name() : "SERVICO".equalsIgnoreCase(data.nature()) ? "SERVICO" : "MATERIAL";
+        return switch (t) {
+            case "PRODUTO" -> "produtos";
+            case "SERVICO" -> "servicos";
+            default -> "materiais";
+        };
+    }
+
+    /** Campos personalizados (x_...) validados pela definição publicada da tela, antes do domínio. */
+    private ItemData withCustom(ItemData data, Item.Type known, Map<String, Object> stored) {
+        if (data.profile() == null) return data;
+        List<FieldIssue> issues = new java.util.ArrayList<>();
+        Map<String, Object> profile = customFields.validate(formKey(data, known), data.profile(), stored, issues);
+        if (!issues.isEmpty()) throw new RuleViolationException("ITEM_INVALID", "Corrija os campos indicados.", issues);
+        return new ItemData(data.description(), data.nature(), data.uom(), data.categoryId(), data.stockControlled(), data.referenceCost(),
+                data.ncm(), data.serviceCode(), data.conversions(), data.type(), profile);
+    }
+
     /** UpdateItem com a versão lida (If-Match); edição desatualizada é rejeitada sem gravar nada. */
     @Transactional
     public Item update(UUID id, long expectedVersion, ItemData data) {
@@ -133,7 +157,8 @@ public class ItemService {
         if (current.version() != expectedVersion) {
             throw new VersionConflictException(ENTITY, expectedVersion, current.version());
         }
-        Item updated = current.update(data, lookups(current), clock.instant(), user.username());
+        Item updated = current.update(withCustom(data, current.type(), current.profile()), lookups(current), clock.instant(),
+                user.username());
         if (!repository.update(updated, expectedVersion)) {
             throw new VersionConflictException(ENTITY, expectedVersion, find(id).version());
         }

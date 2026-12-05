@@ -3999,6 +3999,140 @@ paths:
         '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
         '404': { $ref: '#/components/responses/Erro' }
 
+
+  # ───────────── Sprint 16: Estúdio (editor de telas) ─────────────
+
+  /api/v1/forms/{key}:
+    parameters: [{ name: key, in: path, required: true, schema: { type: string, example: clientes } }]
+    get:
+      tags: [Estúdio]
+      summary: Definição publicada da tela, que a ficha usa para se desenhar (sessão válida; sem permissão própria)
+      responses:
+        '200': { description: 'Definição publicada; sem nenhuma, vem com elements vazio', content: { application/json: { schema: { $ref: '#/components/schemas/FormDefinition' } } } }
+        '404': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/forms:
+    get:
+      tags: [Estúdio]
+      summary: Telas que o Estúdio personaliza, com a revisão publicada e o rascunho (form_definition.edit)
+      responses:
+        '200': { description: Telas, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FormSummary' } } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/screens:
+    get:
+      tags: [Estúdio]
+      summary: Telas do menu que um botão pode abrir (docs/backend/b01/menu.json) (form_definition.edit)
+      responses:
+        '200':
+          description: Telas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object, properties: { window: { type: string, example: receivables }, label: { type: string }, module: { type: string } } }
+        '403': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/forms/{key}:
+    parameters: [{ name: key, in: path, required: true, schema: { type: string, example: clientes } }]
+    get:
+      tags: [Estúdio]
+      summary: A tela no Estúdio — rascunho em edição e publicada em uso (form_definition.edit)
+      responses:
+        '200': { description: Tela, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/StudioForm' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/forms/{key}/draft:
+    parameters: [{ name: key, in: path, required: true, schema: { type: string, example: clientes } }]
+    post:
+      tags: [Estúdio]
+      summary: Abre o rascunho, copiado da publicada (ou vazio); se já existe, devolve o mesmo (form_definition.edit)
+      responses:
+        '200': { description: Rascunho, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/FormDefinition' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+    put:
+      tags: [Estúdio]
+      summary: Grava o rascunho inteiro, com as travas (form_definition.edit)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FormDraftRequest' } } } }
+      responses:
+        '200': { description: Rascunho, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/FormDefinition' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+    delete:
+      tags: [Estúdio]
+      summary: Descarta o rascunho; a publicada continua valendo (form_definition.edit)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      responses:
+        '204': { description: Descartado }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/forms/{key}/publication:
+    parameters: [{ name: key, in: path, required: true, schema: { type: string, example: clientes } }]
+    post:
+      tags: [Estúdio]
+      summary: Publica o rascunho — passa a valer em todas as fichas; a anterior vira substituída (form_definition.publish)
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      responses:
+        '200': { description: Publicada, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/FormDefinition' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/forms/{key}/revisions:
+    parameters: [{ name: key, in: path, required: true, schema: { type: string, example: clientes } }]
+    get:
+      tags: [Estúdio]
+      summary: Revisões da tela, da mais nova para a mais antiga (form_definition.edit)
+      responses:
+        '200': { description: Revisões, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FormRevision' } } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/forms/{key}/revisions/{revision}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string, example: clientes } }
+      - { name: revision, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Estúdio]
+      summary: Uma revisão com os elementos (form_definition.edit)
+      responses:
+        '200': { description: Revisão, content: { application/json: { schema: { $ref: '#/components/schemas/FormDefinition' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/forms/{key}/revisions/{revision}/restoration:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string, example: clientes } }
+      - { name: revision, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Estúdio]
+      summary: Restaura a revisão como rascunho novo; recusado se já há rascunho (form_definition.edit)
+      responses:
+        '201': { description: Rascunho, headers: { ETag: { $ref: '#/components/headers/ETag' } }, content: { application/json: { schema: { $ref: '#/components/schemas/FormDefinition' } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+
+  /api/v1/studio/forms/{key}/history:
+    parameters: [{ name: key, in: path, required: true, schema: { type: string, example: clientes } }]
+    get:
+      tags: [Estúdio]
+      summary: Histórico da tela no Estúdio (form_definition.edit)
+      responses:
+        '200': { description: Histórico, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+
 components:
   securitySchemes:
     sessao:
@@ -6348,3 +6482,90 @@ components:
             properties:
               level: { type: string, enum: ['Crítico', 'Atenção', 'Informativo'], description: 'Os mesmos níveis do cockpit' }
               text: { type: string }
+
+    # ───────────── Sprint 16: Estúdio ─────────────
+
+    FormElement:
+      type: object
+      description: >-
+        Campo ou botão da definição. Campo do sistema (origin SISTEMA) só muda label e hidden: o tipo e a regra dele
+        continuam no domínio Java. Campo personalizado tem chave x_... (o valor fica no profile do registro) e tipo, que não
+        muda depois de publicado. Botão só tem funções que abrem e propõem — nenhuma grava.
+      properties:
+        kind: { type: string, enum: [CAMPO, BOTAO] }
+        origin: { type: string, enum: [SISTEMA, PERSONALIZADO] }
+        key: { type: string, example: x_data_da_visita }
+        label: { type: [string, 'null'], example: Data da visita }
+        hidden: { type: boolean }
+        position: { type: integer }
+        section: { type: [string, 'null'], example: Visita técnica }
+        fieldType: { type: [string, 'null'], enum: [TEXTO, INTEIRO, DECIMAL, DINHEIRO, DATA, SIM_NAO, LISTA, EMAIL, null] }
+        required: { type: boolean }
+        maxLength: { type: [integer, 'null'] }
+        minValue: { type: [string, 'null'] }
+        maxValue: { type: [string, 'null'] }
+        decimals: { type: [integer, 'null'] }
+        options: { type: array, items: { type: string } }
+        hint: { type: [string, 'null'] }
+        action: { type: [string, 'null'], enum: [ABRIR_TELA, ABRIR_LISTA, ENVIAR_EMAIL, null] }
+        target: { type: [string, 'null'], example: receivables, description: 'Janela do menu (abrir tela e abrir lista)' }
+        sourceField: { type: [string, 'null'], example: email, description: 'Campo de e-mail (enviar e-mail)' }
+
+    FormDefinition:
+      type: object
+      properties:
+        id: { type: [string, 'null'], format: uuid }
+        formKey: { type: string, example: clientes }
+        revision: { type: [integer, 'null'] }
+        status: { type: [string, 'null'], enum: [RASCUNHO, PUBLICADA, SUBSTITUIDA, null] }
+        notes: { type: [string, 'null'] }
+        basedOn: { type: [integer, 'null'], description: 'Revisão de que o rascunho foi copiado' }
+        elements: { type: array, items: { $ref: '#/components/schemas/FormElement' } }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        publishedBy: { type: [string, 'null'] }
+        version: { type: [string, 'null'] }
+        createdAt: { type: [string, 'null'], format: date-time }
+        createdBy: { type: [string, 'null'] }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+
+    FormRevision:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        revision: { type: integer }
+        status: { type: string, enum: [RASCUNHO, PUBLICADA, SUBSTITUIDA] }
+        notes: { type: [string, 'null'] }
+        basedOn: { type: [integer, 'null'] }
+        fields: { type: integer }
+        custom: { type: integer }
+        buttons: { type: integer }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        publishedBy: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+
+    FormSummary:
+      type: object
+      properties:
+        formKey: { type: string, example: clientes }
+        title: { type: string, example: Clientes }
+        published: { oneOf: [{ $ref: '#/components/schemas/FormRevision' }, { type: 'null' }] }
+        draft: { oneOf: [{ $ref: '#/components/schemas/FormRevision' }, { type: 'null' }] }
+
+    StudioForm:
+      type: object
+      properties:
+        formKey: { type: string }
+        title: { type: string }
+        draft: { oneOf: [{ $ref: '#/components/schemas/FormDefinition' }, { type: 'null' }] }
+        published: { oneOf: [{ $ref: '#/components/schemas/FormDefinition' }, { type: 'null' }] }
+
+    FormDraftRequest:
+      type: object
+      properties:
+        notes: { type: [string, 'null'] }
+        elements:
+          type: array
+          description: 'A lista inteira, na ordem da tela; personalizado novo vai sem key (sai do rótulo)'
+          items: { $ref: '#/components/schemas/FormElement' }

@@ -8,6 +8,7 @@ import br.com.fourtech.rendamais.auditoria.api.AuditQuery;
 import br.com.fourtech.rendamais.auditoria.api.AuditTrail;
 import br.com.fourtech.rendamais.cadastros.domain.Partner;
 import br.com.fourtech.rendamais.cadastros.domain.PartnerData;
+import br.com.fourtech.rendamais.estudio.api.CustomFieldsApi;
 import br.com.fourtech.rendamais.kernel.DomainException.FieldIssue;
 import br.com.fourtech.rendamais.kernel.NotFoundException;
 import br.com.fourtech.rendamais.kernel.RuleViolationException;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,9 +45,11 @@ public class PartnerService {
     private final Outbox outbox;
     private final CommandReceipts receipts;
     private final Clock clock;
+    private final CustomFieldsApi customFields;
 
     public PartnerService(PartnerRepository repository, CatalogService catalog, AuditTrail audit, AuditQuery auditQuery,
-                          Outbox outbox, CommandReceipts receipts, Clock clock) {
+                          Outbox outbox, CommandReceipts receipts, Clock clock, CustomFieldsApi customFields) {
+        this.customFields = customFields;
         this.repository = repository;
         this.catalog = catalog;
         this.audit = audit;
@@ -104,7 +108,7 @@ public class PartnerService {
             return find(role, UUID.fromString(done.get()));
         }
         Instant now = clock.instant();
-        PartnerData full = withSupplier(data, supplier, List.of());
+        PartnerData full = withCustom(role, withSupplier(data, supplier, List.of()), Map.of());
         String code = manualCode == null || manualCode.isBlank() ? repository.nextCode(role) : manualCode(manualCode);
         Partner partner = Partner.register(code, role, full, now, user.username());
         checkUniqueCnpj(partner, role);
@@ -133,8 +137,8 @@ public class PartnerService {
         if (current.version() != expectedVersion) {
             throw new VersionConflictException(ENTITY, expectedVersion, current.version());
         }
-        Partner updated = current.update(withSupplier(data, supplier, current.supplier().categories()), clock.instant(),
-                user.username());
+        Partner updated = current.update(withCustom(role, withSupplier(data, supplier, current.supplier().categories()),
+                current.profile()), clock.instant(), user.username());
         checkUniqueCnpj(updated, role);
         try {
             if (!repository.update(updated, expectedVersion)) {
@@ -211,6 +215,26 @@ public class PartnerService {
                     List.of(new FieldIssue("code", "Código já usado.")));
         }
         return code;
+    }
+
+    /** Tela do Estúdio de cada papel (a mesma chave da lista de cadastro do app). */
+    static String formKey(Partner.Role role) {
+        return switch (role) {
+            case CLIENTE -> "clientes";
+            case FORNECEDOR -> "fornecedores";
+            case TRANSPORTADORA -> "transportadoras";
+            case SOCIO -> "socios";
+        };
+    }
+
+    /** Campos personalizados (x_...) validados pela definição publicada da tela do papel, antes do domínio. */
+    private PartnerData withCustom(Partner.Role role, PartnerData data, Map<String, Object> stored) {
+        if (data.profile() == null) return data;
+        List<FieldIssue> issues = new ArrayList<>();
+        Map<String, Object> profile = customFields.validate(formKey(role), data.profile(), stored, issues);
+        if (!issues.isEmpty()) throw new RuleViolationException("PARTNER_INVALID", "Corrija os campos indicados.", issues);
+        return new PartnerData(data.legalName(), data.tradeName(), data.cnpj(), data.group(), data.units(), data.contacts(),
+                data.supplier(), profile);
     }
 
     private PartnerData withSupplier(PartnerData data, SupplierInput supplier, List<Partner.Category> current) {

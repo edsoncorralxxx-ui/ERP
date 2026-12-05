@@ -1,5 +1,6 @@
 package br.com.fourtech.rendamais.cadastros.domain;
 
+import br.com.fourtech.rendamais.kernel.Ficha;
 import br.com.fourtech.rendamais.kernel.Cnpj;
 import br.com.fourtech.rendamais.kernel.DomainException.FieldIssue;
 import br.com.fourtech.rendamais.kernel.RuleViolationException;

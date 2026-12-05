@@ -104,7 +104,8 @@ function createWindow(): void {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+    // https abre no navegador; mailto, no programa de e-mail (botão "Escrever um e-mail" do Estúdio). Nada mais sai do app.
+    if (/^https:\/\//.test(url) || /^mailto:[^\s]+$/.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event) => event.preventDefault());

@@ -89,6 +89,34 @@
   </dependencies>
 
   <build>
+    <resources>
+      <!-- As duas primeiras repetem o padrão do spring-boot-starter-parent (application.yml filtrado, o resto não). -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>**/application*.yml</include>
+          <include>**/application*.yaml</include>
+          <include>**/application*.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <excludes>
+          <exclude>**/application*.yml</exclude>
+          <exclude>**/application*.yaml</exclude>
+          <exclude>**/application*.properties</exclude>
+        </excludes>
+      </resource>
+      <!-- Catálogo do menu do B01 (fonte única do app e do servidor): o Estúdio confere por ele as telas que um botão abre. -->
+      <resource>
+        <directory>${project.basedir}/../../docs/backend/b01</directory>
+        <targetPath>b01</targetPath>
+        <includes>
+          <include>menu.json</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

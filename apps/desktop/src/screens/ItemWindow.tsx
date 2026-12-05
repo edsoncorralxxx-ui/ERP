@@ -12,6 +12,9 @@ import {
   Linha, Marca, Observacoes, Secao, Seta, useApi, useReferencia, type Aba,
 } from './comum/Ficha';
 import { Selecao } from './comum/Selecao';
+import { personalizados, ProvedorDefinicao, tiposPersonalizados, useDefinicao, useDefinicaoPublicada, valorParaApi, valorParaTela,
+  type TipoCampo } from '../estudio/definicao';
+import { BotoesPersonalizados, CamposPersonalizados } from '../estudio/Personalizados';
 import { ORIGEM } from './FiscalClassificationWindow';
 
 import { ITENS_ALTERADOS } from './ItemsWindow';
@@ -25,7 +28,10 @@ const SPED = ['00 — Mercadoria para revenda', '01 — Matéria-prima', '02 —
 const EXIGIBILIDADE = ['Exigível', 'Não incidência', 'Isenção', 'Exportação', 'Imunidade', 'Suspensa por decisão judicial', 'Suspensa por processo administrativo'];
 const INCIDENCIA = ['Município do prestador', 'Município do tomador'];
 
-type TabId = 'geral' | 'vendas' | 'compras' | 'estoque' | 'engenharia' | 'fiscal' | 'doc' | 'hist';
+type TabId = 'geral' | 'vendas' | 'compras' | 'estoque' | 'engenharia' | 'fiscal' | 'comp' | 'doc' | 'hist';
+/** Tela do Estúdio de cada tipo de item (a mesma chave da lista de cadastro). */
+const TELA_ITEM: Record<string, string> = { PRODUTO: 'produtos', SERVICO: 'servicos', MATERIAL: 'materiais' };
+const COMPLEMENTOS: Aba<TabId> = { id: 'comp', rotulo: 'Complementos', tecla: 'm' };
 const ABAS_MATERIAL: Aba<TabId>[] = [
   { id: 'geral', rotulo: 'Geral', tecla: 'G' }, { id: 'vendas', rotulo: 'Vendas', tecla: 'V' }, { id: 'compras', rotulo: 'Compras', tecla: 'C' },
   { id: 'estoque', rotulo: 'Estoque', tecla: 't' }, { id: 'engenharia', rotulo: 'Engenharia', tecla: 'n' }, { id: 'fiscal', rotulo: 'Fiscal', tecla: 'F' },
@@ -54,14 +60,16 @@ const DECIMAIS: Record<string, number> = {
 const BOOLEANO = new Set(['stockItem', 'salesItem', 'purchaseItem', 'manufactured', 'blockedForPurchase']);
 const INTEIRO = new Set(['warrantyMonths', 'unitsPerPackage', 'leadTimeDays']);
 
-const deApi = (k: string, v: PerfilValor | undefined): string => {
+const deApi = (k: string, v: PerfilValor | undefined, tipos: Record<string, TipoCampo> = {}): string => {
+  if (k.startsWith('x_')) return valorParaTela(tipos[k], v);
   if (v === undefined || v === null) return '';
   if (BOOLEANO.has(k)) return v === true ? 'true' : '';
   if (DINHEIRO.has(k)) return centavos(v as number);
   if (k in DECIMAIS) return decimalDaApi(String(v), DECIMAIS[k]);
   return String(v);
 };
-const paraApi = (k: string, v: string): PerfilValor | null => {
+const paraApi = (k: string, v: string, tipos: Record<string, TipoCampo> = {}): PerfilValor | null => {
+  if (k.startsWith('x_')) return valorParaApi(tipos[k], v);
   if (!v.trim()) return null;
   if (BOOLEANO.has(k)) return v === 'true';
   if (DINHEIRO.has(k)) return centavosParaApi(v);
@@ -95,10 +103,10 @@ type Resumo = {
   activeContracts: number; executionsYear: number; marginPercent: string | null; bomComponents: Componente[]; whereUsed: { code: string; name: string }[];
 };
 
-const toForm = (x: Item, fiscal: Fiscal | null, precos: Preco[]): Form => ({
+const toForm = (x: Item, fiscal: Fiscal | null, precos: Preco[], tipos: Record<string, TipoCampo> = {}): Form => ({
   code: x.code, serie: 'AUTO', type: x.type ?? (x.nature === 'SERVICO' ? 'SERVICO' : 'MATERIAL'), description: x.description, uom: x.uom,
   categoryId: x.category.id, referenceCost: decimalDaApi(x.referenceCost), ncm: x.ncm ? ncmFormatado(x.ncm) : '', serviceCode: x.serviceCode ?? '',
-  p: { ...Object.fromEntries(Object.entries(x.profile ?? {}).map(([k, v]) => [k, deApi(k, v)])), stockItem: x.stockControlled ? 'true' : '' },
+  p: { ...Object.fromEntries(Object.entries(x.profile ?? {}).map(([k, v]) => [k, deApi(k, v, tipos)])), stockItem: x.stockControlled ? 'true' : '' },
   situacao: x.status === 'INATIVO' ? 'INATIVO' : x.profile?.blockedForPurchase === true ? 'BLOQUEADO' : 'ATIVO',
   origin: fiscal?.origin ?? '', nbs: fiscal?.nbs ?? '',
   precos: Object.fromEntries(precos.map((p) => [p.priceListId, centavos(p.priceCents)])),
@@ -143,14 +151,24 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
   const fornecedores = useApi<{ id: string; legalName: string; status: string }[]>(can('partner.read') ? '/api/v1/suppliers' : null, []);
 
   const servico = form.type === 'SERVICO';
+  // Estúdio (Sprint 16): a definição publicada da tela do tipo; no modo edição, a do rascunho que o Estúdio passa.
+  const externo = useDefinicao();
+  const emEstudio = !!externo?.estudio;
+  const { definicao: publicada, pronta } = useDefinicaoPublicada(emEstudio ? null : TELA_ITEM[form.type] ?? 'materiais');
+  const definicao = emEstudio ? externo?.definicao ?? null : publicada;
+  const tipos = useMemo(() => tiposPersonalizados(definicao), [definicao]);
+  const tiposRef = useRef(tipos);
+  tiposRef.current = tipos;
   const adicao = reg === null;
   const inativo = reg?.status === 'INATIVO';
   const podeEditar = adicao ? can('item.create') : can('item.update');
   const ro = !podeEditar || (!adicao && !editando);
-  const original = useMemo(() => (reg ? toForm(reg, fiscal, precos) : vazio(tipoDaChave(recordKey))), [reg, fiscal, precos, recordKey]);
+  const original = useMemo(() => (reg ? toForm(reg, fiscal, precos, tipos) : vazio(tipoDaChave(recordKey))), [reg, fiscal, precos, recordKey, tipos]);
   const alterado = useMemo(() => JSON.stringify(form) !== JSON.stringify(original), [form, original]);
   const registro = reg ? `o item ${reg.code}` : 'o item novo';
-  const abas = (servico ? ABAS_SERVICO : ABAS_MATERIAL).map((a) => ((a.id === 'doc' || a.id === 'hist') && adicao ? { ...a, desabilitada: true } : a));
+  const temComplementos = emEstudio || personalizados(definicao).some((c) => !c.hidden);
+  const abas = (servico ? ABAS_SERVICO : ABAS_MATERIAL).flatMap((a) => (a.id === 'doc' && temComplementos ? [COMPLEMENTOS, a] : [a]))
+    .map((a) => ((a.id === 'doc' || a.id === 'hist') && adicao ? { ...a, desabilitada: true } : a));
 
   useEffect(() => win.setDirty(alterado), [alterado, win]);
   useEffect(() => win.setTitle?.(`Dados mestre do item — ${reg ? reg.code : 'novo'}`), [reg, win]);
@@ -183,7 +201,7 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
       setEtag(r.etag ?? `"${r.data.version}"`);
       setFiscal(fis);
       setPrecos(p?.data ?? []);
-      setForm(toForm(r.data, fis, p?.data ?? []));
+      setForm(toForm(r.data, fis, p?.data ?? [], tiposRef.current));
       setErros({});
       carregarExtras(iid);
     } catch (e) {
@@ -195,9 +213,10 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
     }
   }, [can, carregarExtras]);
 
+  // O registro carrega depois da definição: os campos personalizados convertem pelo tipo publicado.
   useEffect(() => {
-    if (id) void carregar(id);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (id && pronta) void carregar(id);
+  }, [pronta]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const formRef = useRef(form);
   formRef.current = form;
@@ -212,7 +231,7 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
       x.details.forEach((d) => d.field && (map[d.field] = d.message));
       setErros(map);
       const k = Object.keys(map)[0] ?? '';
-      const aba: TabId = /salesUom|unitsPerPackage|commission|maxDiscount|salePrice/.test(k) ? 'vendas'
+      const aba: TabId = k.startsWith('profile.x_') ? 'comp' : /salesUom|unitsPerPackage|commission|maxDiscount|salePrice/.test(k) ? 'vendas'
         : /preferredSupplier|supplierItemCode|purchaseUom|conversionFactor|leadTime|minLot/.test(k) ? 'compras'
           : /valuation|defaultWarehouse|minStock|maxStock/.test(k) ? 'estoque'
             : /engineering|bom|drawing|routing|standardHours/.test(k) ? 'engenharia'
@@ -235,7 +254,7 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
       const profile: Record<string, PerfilValor> = {};
       Object.entries(p).forEach(([k, v]) => {
         if (k === 'stockItem') return;
-        const a = paraApi(k, v ?? '');
+        const a = paraApi(k, v ?? '', tiposRef.current);
         if (a !== null && a !== '') profile[k] = a;
       });
       if (f.p.stockItem === 'true' && f.type !== 'SERVICO') profile.stockItem = true;
@@ -405,7 +424,7 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
   }
 
   return (
-    <>
+    <ProvedorDefinicao definicao={definicao} windowId={win.windowId} estudio={externo?.estudio}>
       {editando && !adicao && (
         <BarraEdicao registro={registro} gravando={gravando} onCancelar={cancelarEdicao} onSalvar={() => void gravar()} onExcluir={excluirCmd} />
       )}
@@ -661,6 +680,7 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
             </div>
           )}
 
+          {tab === 'comp' && <CamposPersonalizados valores={form.p} onChange={setP} ro={ro} erros={erros} fid={fid} />}
           {tab === 'doc' && <Anexos dono="item" donoId={id} ro={!can('attachment.update')} />}
           {tab === 'hist' && <HistoricoFicha caminho={id ? `/api/v1/items/${id}/history` : null} />}
         </div>
@@ -674,6 +694,7 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
           <button type="button" className="rp-btn" onClick={() => win.requestClose()}>Cancelar</button>
         </div>
         <div>
+          <BotoesPersonalizados codigo={reg?.code ?? ''} valores={form.p} adicao={adicao} />
           {!servico && <button type="button" className="rp-btn" disabled={adicao || !can('bom.read')} onClick={() => win.open('boms')}>{comAtalho('Estrutura (BOM)', 'E')}</button>}
           <button type="button" className="rp-btn" disabled={adicao || !can('sales_order.read')} onClick={() => win.open('orders')}>{comAtalho('Relatório de vendas', 'v')}</button>
           {servico
@@ -689,6 +710,6 @@ export function ItemWindow({ recordKey }: { recordKey: string }) {
         <ConfirmaExclusao registro={registro} onSim={() => void confirmarExclusao()} onNao={() => setExcluir(false)}
           texto="O item fica inativo: sai das listas de ativos e da navegação, e o histórico continua guardado." />
       )}
-    </>
+    </ProvedorDefinicao>
   );
 }

@@ -15,6 +15,9 @@ export type WindowCommands = {
 
 export type WindowApi = {
   windowId: string;
+  /** Tipo e registro desta janela (o pedido de busca do Estúdio chega por eles). */
+  kind?: WindowKind;
+  recordKey?: string;
   setDirty: (dirty: boolean) => void;
   setTitle?: (title: string) => void;
   registerCommands: (commands: WindowCommands) => void;

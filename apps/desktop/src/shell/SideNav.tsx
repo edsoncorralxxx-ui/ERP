@@ -4,7 +4,7 @@ import { WINDOW_KINDS, type WindowKind } from '../windows/windowManager';
 import { subIcon } from './modules';
 import { useSession } from './SessionContext';
 
-export type RailView = 'modulos' | 'relacionar';
+export type RailView = 'modulos' | 'relacionar' | 'estudio';
 
 type RailProps = {
   view: RailView;
@@ -29,6 +29,7 @@ export function Rail({ view, open, cockpitOpen, onSelect, onCockpit }: RailProps
         [
           ['modulos', 'Módulos'],
           ['relacionar', 'Arrastar e relacionar'],
+          ['estudio', 'Estúdio'],
         ] as [RailView, string][]
       ).map(([id, label]) => (
         <div
@@ -60,6 +61,9 @@ export type MenuModule = { nome: string; icone: string; itens: MenuItem[] };
 
 /** Catálogo do menu lateral: fonte única em docs/backend/b01/menu.json (igual ao mock), conferida pelo verificador do B01. */
 export const MENU: MenuModule[] = (menu as { modulos: MenuModule[] }).modulos;
+
+/** Telas que o Estúdio edita nesta versão: as fichas com campos personalizáveis (as listas de cadastro). */
+export const TELAS_ESTUDIO = ['clientes', 'fornecedores', 'transportadoras', 'socios', 'produtos', 'servicos', 'materiais'];
 
 /** Destino de um item: a janela e a chave do registro (singleton quando a janela não tem chave). */
 export type Destino = { kind: WindowKind; recordKey: string };
@@ -125,6 +129,7 @@ export const NEEDS: Partial<Record<WindowKind, string>> = {
   'distribution-rules': 'distribution.read',
   'distribution-rule': 'distribution.read',
   'profit-panel': 'distribution.read',
+  'studio-form': 'form_definition.edit',
 };
 
 type DrawerProps = { open: boolean; view: RailView; onClose: () => void; onOpen: (kind: WindowKind, recordKey?: string) => void };
@@ -138,6 +143,59 @@ export function Drawer({ open, view, onClose, onOpen }: DrawerProps) {
   const { can } = useSession();
   const toggle = (nome: string) => setExpanded((cur) => (cur === nome ? null : nome));
 
+  /** A árvore de módulos do menu; no Estúdio, os itens abrem a tela em modo edição. */
+  const arvore = (modo: 'modulos' | 'estudio') => (
+    <div className="rp-nav rp-nav--icones">
+      {MENU.map((m) => {
+        const isOpen = expanded === m.nome;
+        return (
+          <div key={m.nome} className="rp-nav-group" data-open={isOpen}>
+            <button type="button" className="rp-nav-item" tabIndex={open ? 0 : -1} aria-expanded={isOpen} onClick={() => toggle(m.nome)}>
+              <i className={`rp-ico rp-ico-w-${m.icone}`} aria-hidden="true" />
+              <span>{m.nome}</span>
+            </button>
+            <div className="rp-nav-subs">
+              {m.itens.map((it) => {
+                const target = windowFor(it);
+                let dest: Destino | undefined;
+                let title: string;
+                if (modo === 'estudio') {
+                  // Estúdio: a mesma árvore, e o item abre a tela em modo edição (as telas com campos personalizáveis).
+                  const tela = target?.kind === 'cadastro-lista' && TELAS_ESTUDIO.includes(target.recordKey) ? target.recordKey : null;
+                  const pode = can('form_definition.edit');
+                  dest = tela && pode ? { kind: 'studio-form', recordKey: tela } : undefined;
+                  title = !tela ? `${it.rotulo} — a personalização desta tela entra nas próximas sprints`
+                    : !pode ? `${it.rotulo} — seu perfil não edita telas` : `Editar a tela ${it.rotulo}`;
+                } else {
+                  const need = target && permissaoDe(target);
+                  const blocked = !!need && !can(need);
+                  dest = blocked ? undefined : target;
+                  title = blocked ? `${it.rotulo} — seu perfil não permite` : dest ? `Abrir ${it.rotulo}` : `${it.rotulo} — ainda não disponível`;
+                }
+                const abrir = () => dest && onOpen(dest.kind, dest.recordKey);
+                return (
+                  <div
+                    key={it.rotulo}
+                    className={`rp-nav-sub${dest ? '' : ' rp-nav-sub--indisponivel'}`}
+                    role="button"
+                    tabIndex={open && isOpen ? 0 : -1}
+                    aria-disabled={!dest || undefined}
+                    title={title}
+                    onClick={abrir}
+                    onKeyDown={(e) => dest && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), abrir())}
+                  >
+                    <i className={`rp-ico rp-ico-w-${subIcon(it.rotulo, m.icone)}`} aria-hidden="true" />
+                    <span className="rp-nav-sub__rotulo">{it.rotulo}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <aside className="rp-drawer rp-gaveta" data-open={open} aria-hidden={!open} aria-label="Módulos">
       <div className="rp-drawer-inner">
@@ -145,44 +203,16 @@ export function Drawer({ open, view, onClose, onOpen }: DrawerProps) {
           <button type="button" className="rp-drawer-close" aria-label="Recolher módulos" title="Recolher módulos" tabIndex={open ? 0 : -1} onClick={onClose} />
         </div>
         <div className="rp-drawer-view rp-rolagem" data-view="modulos" data-active={view === 'modulos'}>
-          <div className="rp-nav rp-nav--icones">
-            {MENU.map((m) => {
-              const isOpen = expanded === m.nome;
-              return (
-                <div key={m.nome} className="rp-nav-group" data-open={isOpen}>
-                  <button type="button" className="rp-nav-item" tabIndex={open ? 0 : -1} aria-expanded={isOpen} onClick={() => toggle(m.nome)}>
-                    <i className={`rp-ico rp-ico-w-${m.icone}`} aria-hidden="true" />
-                    <span>{m.nome}</span>
-                  </button>
-                  <div className="rp-nav-subs">
-                    {m.itens.map((it) => {
-                      const target = windowFor(it);
-                      const need = target && permissaoDe(target);
-                      const blocked = !!need && !can(need);
-                      const dest = blocked ? undefined : target;
-                      const abrir = () => dest && onOpen(dest.kind, dest.recordKey);
-                      const title = blocked ? `${it.rotulo} — seu perfil não permite` : dest ? `Abrir ${it.rotulo}` : `${it.rotulo} — ainda não disponível`;
-                      return (
-                        <div
-                          key={it.rotulo}
-                          className={`rp-nav-sub${dest ? '' : ' rp-nav-sub--indisponivel'}`}
-                          role="button"
-                          tabIndex={open && isOpen ? 0 : -1}
-                          aria-disabled={!dest || undefined}
-                          title={title}
-                          onClick={abrir}
-                          onKeyDown={(e) => dest && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), abrir())}
-                        >
-                          <i className={`rp-ico rp-ico-w-${subIcon(it.rotulo, m.icone)}`} aria-hidden="true" />
-                          <span className="rp-nav-sub__rotulo">{it.rotulo}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {arvore('modulos')}
+        </div>
+        <div className="rp-drawer-view rp-rolagem" data-view="estudio" data-active={view === 'estudio'}>
+          <p className="rp-drawer-aviso">
+            {can('form_definition.edit')
+              ? 'Escolha a tela para editar: esconder e renomear campos, criar campos e botões. Nada muda nas fichas antes de publicar.'
+              : 'Seu perfil não edita telas. Peça a um administrador.'}
+          </p>
+          {/* Só quando a aba está ativa: a árvore repetida no DOM duplicaria cada item do menu. */}
+          {view === 'estudio' && arvore('estudio')}
         </div>
         <div className="rp-drawer-view" data-view="relacionar" data-active={view === 'relacionar'}>
           <div className="rp-nav rp-nav--pastas">

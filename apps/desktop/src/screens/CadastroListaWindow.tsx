@@ -5,6 +5,7 @@ import { useSession } from '../shell/SessionContext';
 import { useWindow } from '../windows/WindowContext';
 import type { WindowKind } from '../windows/windowManager';
 import { Selecao } from './comum/Selecao';
+import { BUSCA_PEDIDA, consumirBusca, ehParaMim } from '../windows/buscaPendente';
 
 /** Avisado pelas fichas de cadastro depois de gravar, para as listas abertas se atualizarem. */
 export const CADASTROS_ALTERADOS = 'renda:cadastros-alterados';
@@ -190,7 +191,17 @@ export function CadastroListaWindow({ recordKey }: { recordKey: string }) {
   const cad = CADASTROS[recordKey] ?? CADASTROS.clientes;
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [busca, setBusca] = useState('');
+  // Busca pedida por quem abriu a lista (botão do Estúdio "abrir lista deste registro").
+  const [busca, setBusca] = useState(() => consumirBusca('cadastro-lista', recordKey) ?? '');
+  useEffect(() => {
+    const ouvir = (e: Event) => {
+      if (!ehParaMim(e, 'cadastro-lista', recordKey)) return;
+      const t = consumirBusca('cadastro-lista', recordKey);
+      if (t !== null) setBusca(t);
+    };
+    window.addEventListener(BUSCA_PEDIDA, ouvir);
+    return () => window.removeEventListener(BUSCA_PEDIDA, ouvir);
+  }, [recordKey]);
   const [situacao, setSituacao] = useState('TODOS');
   const [grupo, setGrupo] = useState('');
   const [sel, setSel] = useState<string | null>(null);

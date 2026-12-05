@@ -76,6 +76,9 @@ public abstract class IntegrationTest {
                 update tax_company_profile set opted_since = null, revenue_recognition = 'COMPETENCIA', annual_limit_cents = 480000000,
                        sublimit_cents = 360000000, tolerance = 0.2, alert_threshold = 0.9, version = 1
                 """).update();
+        // Estúdio (Sprint 16): definições de tela criadas nos testes.
+        jdbc.sql("delete from form_element").update();
+        jdbc.sql("delete from form_definition").update();
         // Repasses (Sprint 15): ajustes, execuções, regras e a política de distribuição voltam ao padrão da migração.
         jdbc.sql("delete from distribution_adjustment").update();
         jdbc.sql("delete from distribution_run_line").update();

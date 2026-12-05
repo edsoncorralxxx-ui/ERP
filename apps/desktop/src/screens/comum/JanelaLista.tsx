@@ -3,6 +3,7 @@ import { ApiError } from '../../api/client';
 import { numero } from '../../format';
 import { useWindow } from '../../windows/WindowContext';
 import { Selecao } from './Selecao';
+import { BUSCA_PEDIDA, consumirBusca, ehParaMim } from '../../windows/buscaPendente';
 import { LinhaResto } from './LinhaResto';
 
 /** Situação filtrada no servidor: ATIVO, INATIVO ou TODOS nos cadastros; cada documento tem as suas. */
@@ -76,7 +77,17 @@ export function JanelaLista<T extends { id: string; status?: string }>(p: Props<
   winRef.current = win;
   const carregarRef = useRef(p.carregar);
   carregarRef.current = p.carregar;
-  const [busca, setBusca] = useState('');
+  // Busca pedida por quem abriu a lista (botão do Estúdio "abrir lista deste registro").
+  const [busca, setBusca] = useState(() => consumirBusca(win.kind, win.recordKey) ?? '');
+  useEffect(() => {
+    const ouvir = (e: Event) => {
+      if (!ehParaMim(e, win.kind, win.recordKey)) return;
+      const t = consumirBusca(win.kind, win.recordKey);
+      if (t !== null) setBusca(t);
+    };
+    window.addEventListener(BUSCA_PEDIDA, ouvir);
+    return () => window.removeEventListener(BUSCA_PEDIDA, ouvir);
+  }, [win.kind, win.recordKey]);
   const situacoes = p.situacoes ?? SITUACOES_CADASTRO;
   const padrao = situacoes[0].valor;
   const [situacao, setSituacao] = useState<Situacao>(padrao);
